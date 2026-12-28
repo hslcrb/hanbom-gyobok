@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f6f6f8">
+  <title>한봄고등학교 · 3D 교복실</title>
+  <link rel="icon" href="./assets/hanbom-emblem-C5gwV5-A.svg">
+  <script type="module" crossorigin src="./assets/index-Cao9jr8g.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/files-BKRKzLvE.js">
+  <link rel="stylesheet" crossorigin href="./assets/index-dXi43dYl.css">
+</head>
+<body>
+<header>
+  <div class="brand"><img src="./assets/hanbom-fulllogo-DsSvQrsN.svg" alt="한봄고등학교"><i></i>3D 교복실</div>
+  <nav>
+    <button id="journal" aria-label="개발기"><i data-lucide="book-open-text"></i><span>개발기</span></button>
+    <button id="download" aria-label="모델 다운로드"><i data-lucide="download"></i><span>모델 다운로드</span></button>
+  </nav>
+</header>
+<main>
+  <div id="viewport" aria-label="교복 3D 모델" tabindex="0">
+    <img src="./previews/pair.webp" id="poster" alt="한봄고등학교 동복을 입은 두 가상 학생">
+  </div>
+  <section id="intro" aria-live="polite">
+    <div class="edition"><i></i><span id="season"></span></div>
+    <h1></h1>
+    <p id="description"></p>
+    <div id="palette"></div>
+  </section>
+  <section id="settings" aria-label="모델 설정">
+    <h2>모델 선택</h2>
+    <div class="people" role="group" aria-label="모델 선택">
+      <button data-person="both" aria-label="두 명" title="두 명"><i data-lucide="users-round"></i><span>함께</span></button>
+      <button data-person="Yun" aria-label="여학생" title="여학생"><img alt="" src="./previews/Yun.webp"></button>
+      <button data-person="Jun" aria-label="남학생" title="남학생"><img alt="" src="./previews/Jun.webp"></button>
+    </div>
+    <div class="switches">
+      <button id="wind" role="switch" aria-label="바람 효과" title="바람 효과"><i data-lucide="wind"></i><span>바람 효과</span><b></b></button>
+      <button id="spin" role="switch" aria-label="자동 회전" title="자동 회전"><i data-lucide="rotate-3d"></i><span>자동 회전</span><b></b></button>
+    </div>
+  </section>
+  <aside>
+    <h2><i data-lucide="shirt"></i>옷장<span id="count"></span></h2>
+    <div id="clothes"></div>
+  </aside>
+  <section id="camera" aria-label="카메라 조작">
+    <div id="notice" role="status">모델 불러오는 중…</div>
+    <div class="tools">
+      <button id="minus" aria-label="축소" title="축소"><i data-lucide="minus"></i></button>
+      <output id="zoom">100%</output>
+      <button id="plus" aria-label="확대" title="확대"><i data-lucide="plus"></i></button>
+      <i></i>
+      <button id="home" aria-label="시점 초기화" title="시점 초기화"><i data-lucide="rotate-ccw"></i></button>
+      <button id="shoes" aria-pressed="false" aria-label="스니커즈만 보기" title="스니커즈만 보기"><img alt="" src="./previews/court.webp"></button>
+      <button id="photo" aria-label="현재 모습 저장" title="현재 모습 저장"><i data-lucide="camera"></i></button>
+      <button id="focus" aria-label="크게 보기" title="크게 보기"><i data-lucide="maximize"></i></button>
+    </div>
+    <div id="hint"><i data-lucide="mouse"></i> 드래그로 회전 · 스크롤로 확대</div>
+  </section>
+</main>
+<dialog>
+  <form method="dialog"><h2></h2><button aria-label="닫기"><i data-lucide="x"></i></button></form>
+  <div id="content"></div>
+</dialog>
+</body>
+</html>
