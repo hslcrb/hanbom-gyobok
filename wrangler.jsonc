@@ -1,0 +1,10 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "hanbom-gyobok",
+  "compatibility_date": "2026-02-12",
+  "workers_dev": false,
+  "assets": { "directory": "./dist" },
+  "routes": [
+    { "pattern": "threeds.hanbomgyobok.rhee.life", "custom_domain": true }
+  ]
+}

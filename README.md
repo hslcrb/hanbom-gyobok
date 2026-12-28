@@ -1,2 +1,41 @@
-# hanbom-gyobok
-the schoolwear
+# 한봄고등학교 3D 교복실
+
+Blender 4.3.2와 Three.js로 만든 비공식 교복 연구 모델. [개발기](DEVLOG.md) · [Blender 원본](Hanbom.blend) · [스니커즈 참고 자료](https://www.adidas.co.kr/vl-코트-베이스/ID3711.html)
+
+![교복실 전신 렌더](public/previews/pair.webp)
+
+## 실행
+
+Node.js 22.12 이상 또는 24에서 `npm ci` 후 `npm run dev`를 실행한다. 배포용 빌드는 `npm run build`, 로컬 확인은 `npm run preview`를 사용한다. 생성된 모델이 저장소에 있어 웹 빌드에는 Blender가 필요 없다.
+
+`npm run offline`은 브라우저용 단일 파일 `offline/Hanbom.html`을 만든다. 압축 파일로 전달받았다면 풀고 WebGL 2를 지원하는 브라우저에서 연다. 브라우저 정책이 로컬 파일 실행을 제한할 경우 위의 로컬 서버를 이용한다.
+
+- 회전은 드래그, 확대는 휠 또는 두 손가락으로 한다. 확대 후 Shift와 드래그로 위치를 조정한다.
+- 스니커즈 버튼은 신발만 분리해서 보여 준다. 여기서는 위아래로 돌려 바닥도 볼 수 있다.
+- 카메라 버튼은 현재 각도를 PNG로 저장한다. 원본과 개별 GLB는 모델 다운로드에서 받는다.
+
+## Blender
+
+`Hanbom.blend`의 Yun과 Jun 컬렉션 아래에 신체와 의상을 분리했다. 아웃라이너 필터에서 뷰포트 비활성화(모니터)와 렌더 비활성화(카메라) 열을 켠다. 기본 blazer 컬렉션을 두 열에서 끄고 원하는 상의를 켠다. 체육복은 기본 skirt 또는 trousers를 끄고 track에는 joggers, tee에는 shorts를 켠다. 1–192 프레임을 재생하면 머리카락과 옷이 움직인다. 전신 포즈용 본 리그는 없다.
+
+모델 제작 코드는 `studio/`에 있다. 원본을 직접 편집한 경우 재생성 전에 백업한다.
+
+1. 학교 마크를 수정한 경우 `inkscape hanbom-emblem.svg -w 512 -o studio/badge.png`로 갱신한다.
+2. `npm run models`는 Blender 원본과 GLB 26개, 바람 데이터 파일을 덮어쓴다.
+3. `npm test`로 저장된 장면, 메시와 셰이프 키 변형, GLB 구조를 검사한다.
+4. `npm run previews`로 뷰어 썸네일을 다시 렌더링한다.
+
+## Cloudflare Workers Builds
+
+Cloudflare에서 rhee.life 존을 관리하는 계정으로 [Workers & Pages](https://dash.cloudflare.com/?to=/:account/workers-and-pages)를 연다. [Workers Builds의 Git 연결 절차](https://developers.cloudflare.com/workers/ci-cd/builds/git-integration/)에 따라 기존 GitHub 저장소 `hslcrb/hanbom-gyobok`의 `main` 브랜치를 연결한다. GitHub Actions 워크플로는 사용하지 않는다.
+
+| 항목 | 값 |
+|---|---|
+| Worker | hanbom-gyobok |
+| 루트 | 저장소 루트 |
+| 빌드 | `npm run build` |
+| 배포 | `npx wrangler deploy` |
+| 프로덕션 자동 빌드 | main 푸시 시 활성화 |
+| 커스텀 도메인 | threeds.hanbomgyobok.rhee.life |
+
+빌드 단계는 Vite가 생성한 dist만 게시한다. `wrangler.jsonc`에 호스트와 정적 파일 경로를 지정했다. Git 연결과 자동 빌드 트리거는 Cloudflare 계정에서 별도로 활성화해야 한다. 계정 인증을 마친 CLI에서는 `npm run deploy`로 한 번 배포할 수 있다.
