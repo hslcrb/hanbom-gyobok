@@ -6,9 +6,9 @@
   <meta name="theme-color" content="#f6f6f8">
   <title>한봄고등학교 · 3D 교복실</title>
   <link rel="icon" href="./assets/hanbom-emblem-C5gwV5-A.svg">
-  <script type="module" crossorigin src="./assets/index-DFayQae6.js"></script>
-  <link rel="modulepreload" crossorigin href="./assets/files-BKRKzLvE.js">
-  <link rel="stylesheet" crossorigin href="./assets/index-wpA-0iJ8.css">
+  <script type="module" crossorigin src="./assets/index-CRzme9yK.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/fabric-BJH1fpOF.js">
+  <link rel="stylesheet" crossorigin href="./assets/index-HMQ61Vj8.css">
 </head>
 <body>
 <header>
@@ -26,6 +26,7 @@
     <button data-view="wear">착용</button>
     <button data-view="front">앞면</button>
     <button data-view="back">뒷면</button>
+    <button data-view="field">변위</button>
     <button data-view="loom">실 구조</button>
   </div>
   <section id="intro" aria-live="polite">
@@ -33,6 +34,10 @@
     <h1></h1>
     <p id="description"></p>
     <div id="palette"></div>
+    <button id="measure" hidden title="옷별 실의 움직임 보기">
+      <span>0 <i></i> 6 mm+</span>
+      <strong>실별 계산 보기 <b>↗</b></strong>
+    </button>
     <div id="patches" hidden>
       <button id="art">자수 도안</button>
       <button id="year" title="왼팔의 연도 바꾸기">소매 25</button>
@@ -63,6 +68,7 @@
       <i></i>
       <button id="home" aria-label="시점 초기화" title="시점 초기화"><i data-lucide="rotate-ccw"></i></button>
       <button id="shoes" aria-pressed="false" aria-label="스니커즈만 보기" title="스니커즈만 보기"><img alt="" src="./previews/court.webp"></button>
+      <button id="portrait" title="얼굴 확대" aria-label="얼굴 확대"><i data-lucide="scan-face"></i></button>
       <button id="photo" aria-label="현재 모습 저장" title="현재 모습 저장"><i data-lucide="camera"></i></button>
       <button id="focus" aria-label="크게 보기" title="크게 보기"><i data-lucide="maximize"></i></button>
     </div>
