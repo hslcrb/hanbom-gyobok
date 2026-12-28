@@ -1,3 +1,4 @@
+import { inspect } from './fabric.js'
 import { asset } from './files.js'
 import '@fontsource-variable/noto-sans-kr'
 import '@fontsource-variable/manrope'
@@ -5,6 +6,7 @@ import './style.css'
 import {
   createIcons,
   Wind,
+  ScanFace,
   Rotate3d,
   Camera,
   Check,
@@ -30,6 +32,7 @@ const icons = () =>
   createIcons({
     icons: {
       Wind,
+      ScanFace,
       Rotate3d,
       Camera,
       Check,
@@ -128,13 +131,21 @@ const query = new URLSearchParams(location.search)
 const outfit = closet.findIndex(([code]) => code === query.get('outfit'))
 if (outfit !== -1) index = outfit
 if (
-  ['front', 'back', 'wear', 'loom', 'sleeve', 'court'].includes(
-    query.get('view'),
-  )
+  [
+    'front',
+    'back',
+    'wear',
+    'portrait',
+    'field',
+    'loom',
+    'sleeve',
+    'court',
+  ].includes(query.get('view'))
 ) {
   mode = query.get('view')
   footwear = mode === 'court'
 }
+if (['Yun', 'Jun'].includes(query.get('person'))) person = query.get('person')
 if (query.get('year') === '24') year = '24'
 const state = {
   spin: false,
@@ -184,6 +195,17 @@ function setMode(value) {
   update()
 }
 $$('#views button').forEach((b) => (b.onclick = () => setMode(b.dataset.view)))
+$('#measure').onclick = () => {
+  show('착장의 실 단위 계산')
+  inspect($('#content'), files())
+}
+$('#portrait').onclick = () => {
+  const next = mode === 'portrait' ? 'wear' : 'portrait'
+  if (next === 'portrait' && person === 'both' && innerWidth < 760)
+    person = 'Yun'
+  footwear = false
+  setMode(next)
+}
 $('#year').onclick = () => {
   year = year === '25' ? '24' : '25'
   setMode('sleeve')
@@ -250,7 +272,12 @@ function update() {
   $('#shoes').title = footwear ? '전신으로 돌아가기' : '스니커즈만 보기'
   $('#shoes').setAttribute('aria-label', $('#shoes').title)
   $('#wind').disabled = footwear
-  $('#patches').hidden = index > 1 || footwear || mode === 'loom'
+  $('#portrait').setAttribute('aria-pressed', mode === 'portrait')
+  $('#portrait').title = mode === 'portrait' ? '전신으로 돌아가기' : '얼굴 확대'
+  $('#portrait').setAttribute('aria-label', $('#portrait').title)
+  $('#measure').hidden = mode !== 'field'
+  $('#patches').hidden =
+    index > 1 || footwear || ['loom', 'field', 'portrait'].includes(mode)
   $('#year').textContent = '소매 ' + year
   $('#intro').classList.toggle('long', name.length > 6)
   $$('#views button').forEach((b) =>
@@ -262,7 +289,11 @@ function update() {
   $('#season').textContent = footwear
     ? 'ID3711 · ' + (person === 'Yun' ? '윤 235 mm' : '준 265 mm')
     : season
-  $('#description').innerText = description.replace('|', '\n')
+  $('#description').innerText =
+    mode === 'field'
+      ? '색상은 정지 위치에서 옷이\n이동한 거리를 나타내요.'
+      : description.replace('|', '\n')
+  $('#palette').style.display = mode === 'field' ? 'none' : ''
   $('#palette').innerHTML = colors
     .split(' ')
     .map(
@@ -281,17 +312,17 @@ function update() {
     url.searchParams.set('view', mode)
     url.searchParams.set('outfit', closet[index][0])
     url.searchParams.set('year', year)
+    url.searchParams.set('person', person)
     history.replaceState(null, '', url)
   }
   const id = person === 'Jun' ? 'Jun' : 'Yun'
-  const set =
-    mode === 'wear'
-      ? files()
-      : mode === 'loom'
-        ? { loom: ['loom'] }
-        : footwear
-          ? { court: [(person === 'Yun' ? 'Yun' : 'Jun') + '-court'] }
-          : { garment: [id + '-' + closet[index][0]] }
+  const set = ['wear', 'field', 'portrait'].includes(mode)
+    ? files()
+    : mode === 'loom'
+      ? { loom: ['loom'] }
+      : footwear
+        ? { court: [(person === 'Yun' ? 'Yun' : 'Jun') + '-court'] }
+        : { garment: [id + '-' + closet[index][0]] }
   view?.dress(set, mode, year)
 }
 function toggle(id, value) {

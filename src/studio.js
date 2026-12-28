@@ -1,3 +1,4 @@
+import { field, showTravel } from './fabric.js'
 import { asset } from './files.js'
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
@@ -18,6 +19,9 @@ async function piece(name) {
           if (o.morphTargetInfluences)
             o.userData.wind ??= o.parent.userData.wind
           const m = o.material
+          if (o.userData.wind === 'yarn') m.onBeforeCompile = showTravel
+          o.castShadow = !m.name.startsWith('Badge') && !name.endsWith('court')
+          o.receiveShadow = true
           if (m.name.startsWith('Badge')) {
             m.alphaTest = 0.018
             m.transparent = true
@@ -30,7 +34,7 @@ async function piece(name) {
           if (
             m.vertexColors &&
             name.endsWith('head') &&
-            !/Cornea|Lips/.test(m.name)
+            !/Cornea|Lips|Silk[_ ]hair/.test(m.name)
           )
             m.roughness = Math.max(0.48, m.roughness)
         })
@@ -76,15 +80,34 @@ export async function studio(el, state, notice, stop) {
   const renderer = new T.WebGLRenderer({ antialias: true, alpha: true })
   renderer.setPixelRatio(Math.min(Math.max(1.3, devicePixelRatio), 2))
   el.append(renderer.domElement)
+  renderer.shadowMap.enabled = true
+  renderer.shadowMap.type = T.PCFSoftShadowMap
   const scene = new T.Scene()
   const camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 20)
   const light = (color, power, x, y, z) => {
     const light = new T.DirectionalLight(color, power)
     light.position.set(x, y, z)
     scene.add(light)
+    return light
   }
-  scene.add(new T.HemisphereLight(0xfffaff, 0xffedec, 1.54))
-  light(0xfff2e6, 1.72, -2.5, 4.5, 4)
+  scene.add(new T.HemisphereLight(0xfffcff, 0xe6dbe0, 1.33))
+  const key = light(0xfff4ed, 1.91, -2.85, 4.1, 4)
+  key.castShadow = true
+  key.target.position.y = 0.92
+  scene.add(key.target)
+  Object.assign(key.shadow.camera, {
+    left: -1.15,
+    right: 1.15,
+    top: 1.15,
+    bottom: -1.15,
+    near: 2,
+    far: 9,
+  })
+  key.shadow.camera.updateProjectionMatrix()
+  key.shadow.mapSize.set(2048, 2048)
+  key.shadow.normalBias = 0.0018
+  key.shadow.bias = -0.00011
+  key.shadow.intensity = 0.65
   light(0xe5eeff, 0.67, 4, 0.7, 3)
   light(0xf1f1ff, 2.16, 1, 3, -3)
   const zoomLabel = document.querySelector('#zoom')
@@ -114,6 +137,10 @@ export async function studio(el, state, notice, stop) {
       ? Math.max(0.46, (0.52 * h) / w) * half
       : Math.max(group.children.length === 1 ? 1.92 : 1.96, (1.36 * h) / w) *
         half
+    if (mode === 'portrait')
+      size =
+        Math.max(0.53, ((group.children.length > 1 ? 1.16 : 0.54) * h) / w) *
+        half
     if (mode === 'loom') size = Math.max(1.34, (1.37 * h) / w) * half
     if (['front', 'back', 'sleeve'].includes(mode))
       size = Math.max(0.78, (0.72 * h) / w) * half
@@ -126,17 +153,24 @@ export async function studio(el, state, notice, stop) {
     const cy =
       mode === 'loom'
         ? panY
-        : mode === 'wear' || court
-          ? court
-            ? 0.05 + panY
-            : clamp(
-                (group.children.length === 1 && group.children[0].name === 'Yun'
-                  ? 0.83
-                  : 0.88) + panY,
-                0.05,
-                1.7,
-              )
-          : 1.11 + panY
+        : mode === 'portrait'
+          ? (group.children.length === 1
+              ? group.children[0].name === 'Yun'
+                ? 1.495
+                : 1.58
+              : 1.544) + panY
+          : mode === 'wear' || mode === 'field' || court
+            ? court
+              ? 0.05 + panY
+              : clamp(
+                  (group.children.length === 1 &&
+                  group.children[0].name === 'Yun'
+                    ? 0.83
+                    : 0.88) + panY,
+                  0.05,
+                  1.7,
+                )
+            : 1.11 + panY
     camera.position.set(cx, cy + 5 * Math.sin(pitch), 5 * Math.cos(pitch))
     camera.lookAt(cx, cy, 0)
     camera.updateProjectionMatrix()
@@ -165,7 +199,8 @@ export async function studio(el, state, notice, stop) {
           root.add(...parts)
           if (id === 'court') {
             parts[0].position.z = -0.063
-          } else if (nextMode === 'wear') root.add(shade.clone())
+          } else if (['wear', 'field', 'portrait'].includes(nextMode))
+            root.add(shade.clone())
           for (const part of parts)
             part.traverse((o) => {
               if (/^Year(24|25)/.test(o.name)) {
@@ -183,6 +218,8 @@ export async function studio(el, state, notice, stop) {
       const changed = mode !== nextMode
       mode = nextMode
       court = mode === 'court'
+      field.value = mode === 'field'
+      key.castShadow = !field.value && !court && mode !== 'loom'
       mixer = null
       if (mode === 'loom') {
         const swatch = people[0].children[0]
@@ -218,7 +255,7 @@ export async function studio(el, state, notice, stop) {
       const track = wind[mesh.userData.wind]
       const t = (time * 24) % (track.length - 1)
       const i = Math.floor(t)
-      for (let k = 0; k < 3; k++) {
+      for (let k = 0; k < mesh.morphTargetInfluences.length; k++) {
         mesh.morphTargetInfluences[k] =
           T.MathUtils.lerp(track[i][k], track[i + 1][k], t - i) * force
       }
@@ -265,7 +302,7 @@ export async function studio(el, state, notice, stop) {
         sleeve: -Math.PI * 0.5,
         loom: -0.22,
       }[mode] ?? 0
-    pitch = court ? 0.36 : mode === 'wear' ? 0.068 : 0
+    pitch = court ? 0.36 : ['wear', 'field'].includes(mode) ? 0.068 : 0
     amount = 1
     frame()
   }
@@ -315,7 +352,7 @@ export async function studio(el, state, notice, stop) {
       panY = clamp(panY + (dy * size) / h / (dist ? 2 : 1), -0.82, 0.82)
     } else {
       yaw += dx * 0.009
-      if (mode !== 'wear' && amount <= 1.05)
+      if (!['wear', 'field', 'portrait'].includes(mode) && amount <= 1.05)
         pitch = clamp(pitch + dy * 0.009, -1.56, 1.56)
       else if (amount > 1.05) panY = clamp(panY + (dy * size) / h, -0.82, 0.82)
       else pitch = clamp(pitch + 0.004 * dy, 0, 0.45)

@@ -69,10 +69,15 @@ def space(p):
     return (x*.001, -d*.001, z*.001)
 
 
+# The solver needs panel topology before adjacent trims are joined into one mesh.
+PATTERNS = {}
+
+
 class Piece:
     """A separate Blender object per logical component, including trims."""
     def __init__(self, name):
         self.name = name
+        self.panels = []
         self.mats, self.verts, self.faces, self.indices, self.uvs = [], [], [], [], []
 
     def patch(self, mat, fn, u, v, wrap=False, flip=False):
@@ -81,6 +86,7 @@ class Piece:
             self.mats.append(mat)
         idx = self.mats.index(mat)
         width = u if wrap else u+1
+        self.panels.append((base,v+1,width,wrap,mat))
         for j in range(v+1):
             for i in range(width):
                 self.verts.append(space(fn(i/u, j/v)))
@@ -139,6 +145,7 @@ class Piece:
         me.update()
         obj = bpy.data.objects.new(self.name, me)
         bpy.context.collection.objects.link(obj)
+        PATTERNS[me.as_pointer()] = self.panels
         return obj
 
 

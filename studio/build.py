@@ -5,7 +5,7 @@ from mathutils import Vector
 
 root = Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(root/'studio'))
-import body, shoes, tops, heads, wind, finish, socks, varsity, textiles
+import garments, body, shoes, tops, heads, wind, finish, socks, varsity, textiles
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene=bpy.context.scene
@@ -16,6 +16,7 @@ out.mkdir(parents=True,exist_ok=True)
 (out/'wind.json').write_text(json.dumps(wind.tracks,separators=(',',':')))
 styles=['blazer','vest','cardigan','grey','poloWhite','poloNavy','track','tee','school','council']
 groups={}
+fabrics={}
 
 def lettering(items):
     for ob in items:
@@ -45,13 +46,12 @@ def part(name, build, *args):
         finish.shade([o for o in items if not o.name.startswith('Year') and 'embroidered' not in o.name and 'satin stitched' not in o.name])
     textiles.apply([o for o in items if 'satin stitched' not in o.name])
     lettering(items)
-    for obj in items:
-        if obj.name.startswith('Flow'):
-            wind.bind(obj,'hair')
-        elif name=='skirt':
-            wind.bind(obj,'hem')
-        elif args and args[-1] in styles:
-            wind.bind(obj,'shirt')
+    if name.endswith('-head'):
+        for obj in items:
+            if obj.data.as_pointer() in heads.HAIR_SECTIONS:
+                wind.hair(obj,heads.HAIR_SECTIONS[obj.data.as_pointer()])
+    elif not name.endswith(('-court','-body')):
+        fabrics[name]=garments.bind(name,items,wind.tracks['yarn'])
     bpy.ops.object.select_all(action='DESELECT')
     for ob in items:
         ob.select_set(True)
@@ -69,7 +69,8 @@ def part(name, build, *args):
             if shader and shader.inputs['Sheen Weight'].default_value:
                 shader.inputs['Sheen Tint'].default_value=(.12,.12,.13,1.)
     bpy.ops.export_scene.gltf(filepath=str(out/(name+'.glb')), use_selection=True,
-             export_format='GLB',export_extras=True,export_vertex_color="ACTIVE",export_animations=False,export_morph_normal=False,
+             export_format='GLB',export_extras=True,export_vertex_color="ACTIVE",export_animations=any(o.data.shape_keys for o in items),export_morph_normal=False,
+             export_animation_mode="ACTIVE_ACTIONS",export_frame_range=False,export_anim_slide_to_zero=True,
              export_yup=True, export_cameras=False, export_lights=False)
     for ob in items:
         if ob.name.startswith('Year24'):
@@ -86,6 +87,8 @@ for girl,code in [(True,'Yun'),(False,'Jun')]:
     part(code+'-head',heads.head,girl)
     for style in styles:
         part(code+'-'+style,varsity.jacket if style in ('school','council') else tops.top,girl,style)
+
+(out/'fabric.json').write_text(json.dumps(fabrics,separators=(',',':')))
 
 def collection(parent,name):
     col=bpy.data.collections.new(name)

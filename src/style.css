@@ -907,3 +907,80 @@ body.focused #views {
     align-items: flex-start;
   }
 }
+
+#measure:not([hidden]) {
+  pointer-events: auto;
+  display: grid;
+  justify-items: start;
+  font-size: 13px;
+  margin-top: 18px;
+}
+#measure[hidden] {
+  display: none;
+}
+#measure span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+#measure i {
+  width: 112px;
+  height: 9px;
+  border-radius: 10px;
+  background: linear-gradient(
+    90deg,
+    #282f5b,
+    #24c3d4 34%,
+    #ffd957 67%,
+    #f43b54
+  );
+}
+#measure strong {
+  color: var(--wine);
+}
+#content .wave {
+  display: block;
+  background: #f7f7fa;
+  border-radius: 8px;
+  margin-top: 12px;
+  width: 100%;
+  height: auto;
+}
+#content select {
+  color: var(--ink);
+  border: 1px solid #dedee7;
+  background: #fff;
+  font: inherit;
+  padding: 8px;
+  width: 100%;
+  border-radius: 8px;
+}
+@media (max-width: 850px), (max-height: 520px) {
+  #measure:not([hidden]) {
+    font-size: 11px;
+    margin-top: 9px;
+  }
+  #measure i {
+    width: 56px;
+  }
+  #views button {
+    padding-inline: 7px;
+  }
+}
+@media (max-width: 440px) and (min-height: 521px) {
+  #views button {
+    padding-inline: 5px;
+  }
+  #intro.long h1 {
+    font-size: 16px;
+  }
+  #intro h1 {
+    font-size: 18px;
+  }
+  .tools {
+    gap: 1px;
+  }
+  .tools button {
+    width: 32px;
+  }
+}
