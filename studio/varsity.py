@@ -1,7 +1,7 @@
 """Hanbom school and student council jackets. The chest and sleeve lettering
 are drawn here. Back artwork is prepared in lettering.py.
 Coordinates follow tops.py in millimetres. Appliqué and lettering are surface
-meshes, wrapped onto the underlying wool and leather instead of flat decals.
+meshes, wrapped onto the underlying twill and leather.
 """
 from math import sin, cos, pi, exp, ceil
 from pathlib import Path
@@ -122,13 +122,32 @@ def applique(piece,path,place,border):
                 piece.indices.append(int(distance(x,y)>=border))
 
 
+def gathered(t):
+    """A compressed pleat has a narrow valley between two soft ridges."""
+    return (2*t*t-1)*exp(-t*t)
+
+
+def seam_stitches(piece,thread,fn,count):
+    """Raised lockstitch dashes on an existing panel seam."""
+    for i in range(count):
+        piece.patch(thread,lambda u,v:fn((i+.12+.76*v)/count,2*u-1),1,1)
+
+
+# Landmarks in the supplied 819 x 2048 front proof. Their projection is
+# independent of the detail grid used for cutting letters and sleeve numbers.
+SNAPS = (161,207,264,320,373,399,413)
+NECK,HEM = 95,418
+CHEST_X = 226
+
+
 class Letterman(Uniform):
     def __init__(self,girl,style):
-        # Reuse the ease and torso block of the school zip jacket.
         super().__init__(girl,'grey')
         self.style = style
         # Allow the 66 / 68 cm flat pattern to gather above the elastic rib.
         self.hem = 811 if girl else 826
+        self.scale = (1412-self.hem)/(HEM-NECK)
+        self.band = self.height(391)
         color = 'Crimson' if style=='school' else 'Black'
         self.fabric = 'TR.'+color
         self.leather = 'Leather.White'
@@ -138,120 +157,260 @@ class Letterman(Uniform):
         self.seam = 'Stitch.'+color
         self.stitch = 'Stitch.PU'
         self.metal = 'Metal.White'
-        self.block = [(self.hem,186,138,136),(self.hem+40,187,139,137),(885,187,141,140)] + [
-            (z,w+(9 if z<1340 else 0),d+(5 if z<1330 else 0),b+(6 if z<1330 else 0))
-            for z,w,d,b in self.block]
-        material(self.leather).node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value=.46
+        # X is taken across the flat pattern. Y measures front and back
+        # clearances independently to accommodate the skirt and the placket.
+        extra = 0 if girl else 5
+        b = self.band
+        self.block = [
+            (self.hem,190,137,136), (b-7,190,138,138), (b,191,138,138),
+            (b+5,195,141,141), (b+12,199,146,146), (b+28,201,145,145),
+            (b+56,202,141,140), (967,199,135,134), (1024,194,129,128),
+            (1095,195+extra,127,121), (1155,199+extra,129,121),
+            (1205,204+extra,131,120), (1250,207+extra,127,115),
+            (1300,206+extra,112,109), (1333,199+extra,99,101),
+            (1350,191+extra,91,95), (1367,162,79,82),
+            (1380,111,67,70), (1394,60,54,57), (1402,48,49,50)]
+        leather = material(self.leather).node_tree.nodes['Principled BSDF']
+        leather.inputs['Roughness'].default_value = .43
         material(self.metal).node_tree.nodes['Principled BSDF'].inputs['Metallic'].default_value=.14
 
+    def height(self,y):
+        return self.hem + self.scale*(HEM-y)
+
     def dims(self,z):
-        w,d,b = super().dims(z)
-        # Keep the elastic waist close to the skirt, with fullness just above.
-        return w-9*exp(-((z-932)/80)**2),d,b
+        return section(self.block,z)
 
     def depth(self,x,z,back=False):
-        d = super().depth(x,z,back)
-        h = z-self.hem
-        folds = 4.5*sin(21*x/183+.018*h)*exp(-((h-89)/34)**2)
-        return d+folds*max(0,1-(x/185)**2)*(-1 if back else 1)
+        w,front,rear = self.dims(z)
+        facing = -1 if back else 1
+        d = rear if back else front
+        h = z-self.band
+        r = abs(x)/w
+        if r>=1:
+            return 0
+        if h>0:
+            # Fullness away from the stiffer placket. The knit band pulls
+            # on the gathered fabric, compressing the last 60–90 mm.
+            side = -1 if x<0 else 1
+            a = abs(x)
+            crease = 0.
+            if h<160:
+                for j,k in enumerate((47,92,132,169)):
+                    drift = (.08+.11*sin(3.8*j+side))*h
+                    t = (a-k+drift+3*sin(.035*h+j))/(8+h*.082)
+                    crease += (6.2+2*sin(.7*j+side))*gathered(t)
+                crease *= (1-exp(-h/6))*exp(-((h-26)/65)**2)
+                # Fabric flares out just above the folded binding.
+                crease += 3.3*exp(-((h-13)/9)**2)*sin(.053*x+1.2)
+                crease += 2.7*gathered((h-57+.045*x+5*cos(.042*x))/13)
+            # Diagonal stress lines originate at the armhole and dissipate
+            # before meeting the front closure. Back artwork stays smooth.
+            tension = exp(-((a-164)/57)**2)
+            crease += 5.8*tension*gathered((z-1102-.61*(a-150))/15)
+            crease += 4.7*tension*gathered((z-1153+.45*(a-150))/13)
+            crease += 2.7*tension*gathered((z-1009+.47*(a-130))/15)
+            crease += 2.1*sin(x*.084+z*.016)*exp(-((z-1040)/169)**2)
+            crease += 3.2*exp(-((a-78)/37)**2)*gathered((z-1002-.34*a)/17)
+            if not back:
+                # Snap tension pulls the cloth in a little under each cap.
+                crease *= min(1,a/35)
+                crease -= 2*exp(-(a/31)**2)*sum(exp(-((z-self.height(y))/23)**2) for y in SNAPS)
+            d += crease
+        return facing*d*(1-r**2.46)**.5
 
     def trim(self,piece,pt,n,wrap=True):
-        piece.patch(self.rib,lambda u,v:pt(u,v,0),n,5,wrap)
-        colors = [(.22,.34),(.66,.78)]
-        for a,b in colors:
-            piece.patch(self.stripe,lambda u,v:pt(u,lerp(a,b,v),.95),n,2,wrap)
-        piece.seam(self.seam,lambda u:pt(u,.98,0),1,n)
+        # A single rib surface with flush colour changes. The two ivory yarn
+        # bands replace whole courses, rather than hovering over a second mesh.
+        rows = [(0,-1.0),(.04,0),(.235,.25),(.337,.32),(.52,.38),
+                (.663,.33),(.765,.27),(.965,.05),(1,-.7)]
+        piece.mats = [self.rib,self.stripe]
+        def stitch(u,v):
+            f,dr = rows[round(v*(len(rows)-1))]
+            fluting = .36 if round(u*n)%2 else -.36
+            return pt(u,f,dr+fluting)
+        piece.patch(self.rib,stitch,n,len(rows)-1,wrap)
+        for row in (2,5):
+            piece.indices[n*row:n*(row+1)] = [1]*n
 
     def body(self):
-        self.torso()
+        panel = self.piece('TR body panels')
+        b = self.band
+        zs = sorted({z for z,*_ in self.block if z>=b}|
+                    {b-4,b+20,b+40,b+76}|set(range(960,1200,12)))
+        def shell(u,z):
+            w = self.dims(z)[0]
+            x = w*sin(TAU*u)
+            return x,z,self.depth(x,z,cos(TAU*u)<0)
+        panel.patch(self.fabric,lambda u,v:shell(u,zs[round(v*(len(zs)-1))]),
+                    96,len(zs)-1,True)
         band = self.piece('waist rib')
         def hem(u,v,dr):
-            z = self.hem+54*v
-            t = TAU*u
+            z = lerp(self.hem,b,v)
+            t = lerp(.0115, .9885, u)*TAU
             x = self.dims(z)[0]*sin(t)
             d = self.depth(x,z,cos(t)<0)
-            return x+(3+dr)*sin(t),z,d+(4+dr)*cos(t)
-        # Stop both white stripes beneath the continuous snap placket.
-        self.trim(band,lambda u,v,r:hem(lerp(.012,.988,u),v,r),56,False)
-        collar = self.piece('raised collar')
+            return x+(2+dr)*sin(t),z,d+(2.5+dr)*cos(t)
+        self.trim(band,hem,304,False)
+        band.seam(self.seam,lambda u:hem(u,.98,.25),1.06,80)
+        # Turn the knit back inside the waist. Keep the underside clear of
+        # skirt pleats in the full range of the animated hem.
+        band.patch(self.rib,lambda u,v:hem(u,.02,-.2-4*v),72,1,False,True)
+        self.collar()
+        self.placket()
+        self.pocket_welts()
+
+    def collar(self):
+        collar = self.piece('folded V collar')
+        apex = self.height(151)
+        # Match the 181–273 opening. Both rib ends taper to a V on the fly.
+        # The facing is behind the ribs and curved inward at centre front.
         def neckline(u,v,dr):
-            t = lerp(.14,TAU-.14,u)
-            z = lerp(1387-(62 if cos(t)>0 else 20)*cos(t)**2,1401-11*cos(t),v)
-            x = (lerp(89,58,v)+dr)*sin(t)
-            d = (lerp(87+10*max(0,cos(t)),61,v)+dr)*cos(t)
-            if cos(t)>.01:
-                d = max(d, self.depth(x,z)+4+dr)
-            elif cos(t)<-.01:
-                d = min(d, self.depth(x,z,True)-3-dr)
+            t = TAU*u
+            s,c = sin(t),cos(t)
+            x = (92-v*34+dr)*s
+            if c>=0:
+                h = abs(s)
+                low = lerp(apex,1386,h)
+                high = lerp(apex+9,1408,h**.57)
+                z = lerp(low,high,v)
+                # Keep continuous depth as the neck rib passes the shoulder.
+                inner = (lerp(87,62,v)+dr)*c
+                d = max(inner,self.depth(x,z)+(4+dr+2*sin(pi*v))*min(1,c*4))
+            else:
+                z = lerp(1386-17*c*c,1408+4*c*c,v)
+                inner = (lerp(84,62,v)+dr)*c
+                d = min(inner,self.depth(x,z,True)-(3+dr)*min(1,-c*4))
             return x,z,d
-        self.trim(collar,neckline,56,False)
+        self.trim(collar,neckline,160)
+        collar.seam(self.seam,lambda u:neckline(u,.01,0),1.14,84)
+        collar.seam(self.rib,lambda u:neckline(u,.99,0),1.5,84)
         collar.patch(self.rib,lambda u,v:tuple(lerp(a,b,v) for a,b in
-                    zip(neckline(u,1,0),(sin(TAU*u)*43,1388,cos(TAU*u)*43))),56,1)
-        # Shirt insert between raised ribs
-        self.inset(collar,'Knit.Black',[(1325,-5,5),(1394,-18,18),(1400,-14,14)],6,n=6,m=8)
-        placket = self.piece('snap placket')
-        welt = self.inset(placket,self.fabric,[(self.hem,-17,17),(1338,-17,17)],
-                          7,bulge=3,n=5,m=42)
-        for u in (.01,.99):
-            placket.seam(self.seam,lambda v:welt(u,v),1.2,41)
-        for x in (-12,12):
-            for i in range(60):
-                z = self.hem+(1332-self.hem)*i/60
-                placket.patch(self.seam,lambda u,v:(x+u*.85,z+v*3,self.depth(x,z+v*3)+9.9),1,1)
-        # Ring snaps with a pressed, subtly domed enamel face
-        snaps = self.piece('white snaps')
-        for i in range(7):
-            z = lerp(self.hem+57,1323,(i-1)/5) if i else self.hem+16
-            def ring(u,v):
-                r,h = [(10,8),(9.8,12),(8,14),(6.9,13),(5,14),(.2,15)][round(v*5)]
-                x,zz = r*cos(TAU*u),z+r*sin(TAU*u)
-                return x,zz,self.depth(x,zz)+h
-            snaps.patch(self.metal,ring,16,5,True)
-            snaps.patch(self.leather,
-                        lambda u,v: tuple(a+(1 if j==2 else 0)
-                            for j,a in enumerate(ring(u,.60+.40*v))),16,2,True)
-        # Leather welt pockets with bar tacks and an inset dark opening
-        pockets = self.piece('slanted welts')
+                     zip(neckline(u,.98,0),neckline(u,.98,-6))),72,1,True)
+        def lining(u,v):
+            x=(2*u-1)*(7+v*50)
+            z=lerp(apex,1401,v)
+            return x,z,self.depth(x,z)+1.6
+        collar.patch('Knit.Black',lining,12,18)
+        # Polyester binding under the back neck.
+        collar.patch('Nylon.Track',lambda u,v:tuple(lerp(a,b,v) for a,b in
+                    zip(neckline(.25+.5*u,1,-1),(cos(pi*u)*43,1382,-sin(pi*u)*43))),
+                    32,3)
+
+    def placket(self):
+        fly = self.piece('snap placket')
+        apex = self.height(151)
+        def welt(u,v,extra=0):
+            z=lerp(self.hem,apex+3,v)
+            x=lerp(-16,18,u)
+            return x,z,self.depth(x,z)+4+2.3*sin(pi*u)+extra
+        fly.patch(self.fabric,welt,6,60)
+        for u in (0,1):
+            fly.patch(self.fabric,lambda t,v:welt(u,v,-4.3*t),1,60,flip=u==1)
+            fly.seam(self.seam,lambda v:welt(u,v),.88,60)
+            seam_stitches(fly,self.seam,
+                lambda v,r:welt(abs(u-.11)+r*.011,v,.48),86)
+        fly.patch(self.fabric,lambda u,v:welt(u,0,-5*v),5,1,flip=True)
+        # A 16 mm painted cap over a nickel socket, with two snaps directly
+        # on the ribbed waist. Each rim is rolled over the edge.
+        snaps = self.piece('seven enamel snaps')
+        radii = [(7.4,5.1),(7.9,6.7),(7.9,7.8),(7.3,8.65),
+                 (6.6,8.7),(6.4,8.52),(4.8,9.2),(.06,9.65)]
+        for y in SNAPS:
+            z=self.height(y)
+            def button(u,v):
+                r,h=radii[round(v*(len(radii)-1))]
+                x=3+r*cos(TAU*u)
+                return x,z+r*sin(TAU*u),self.depth(3,z)+h
+            snaps.patch(self.metal,button,16,len(radii)-1,True)
+
+    def pocket_welts(self):
+        panel = self.piece('corded leather welts')
+        # Left (163,299)–(139,355), right (291,299)–(316,355).
+        # The fold allowance wraps around the ends and meets the pocket bag.
         for side in (-1,1):
-            def pocket(u,v,r=0):
-                x = side*(137-v*55+u*27)
-                z = self.hem+102+v*134+u*12
-                return x,z,self.depth(x,z)+6+3*sin(pi*u)+r
-            pockets.patch(self.leather,pocket,4,19,flip=side<0)
-            pockets.patch(self.seam,lambda u,v:pocket(.62+.10*u,.03+.94*v,1.4),
-                          1,17,flip=side<0)
-            for u in (.09,.9):
-                pockets.seam(self.stitch,lambda v:pocket(u,v,.6),.62,18)
-            for v in (.015,.98):
-                pockets.seam(self.stitch,lambda u:pocket(u,v,1.4),1.1,5)
+            def pocket(u,v,dr=0):
+                top,low = (163,139) if side<0 else (291,316)
+                x=(lerp(low,top,v)-CHEST_X)*1.90 + side*12.4*(u-.5)
+                z=self.height(lerp(355,299,v))+5.35*(u-.5)
+                return x,z,self.depth(x,z)+4.6+dr
+            panel.patch(self.seam,pocket,3,24,flip=side<0)
+            for u in (0,1):
+                panel.patch(self.leather,lambda t,v:pocket(u,v,-4.5*t),1,24,
+                            flip=(side>0)==(u==1))
+            for a,b in ((0,.48),(.55,1)):
+                panel.patch(self.leather,lambda u,v:pocket(lerp(a,b,u),v,.85+1.8*sin(pi*u)),
+                            4,24,flip=side<0)
+                seam_stitches(panel,self.stitch,
+                    lambda v,r:pocket(a+.10+r*.02,v,2.2),23)
+            for v in (0,1):
+                panel.seam(self.stitch,lambda u:pocket(u,v,1.2),1.03,6)
+                # Bar tacks penetrate both ends of the PU welt.
+                for j in range(4):
+                    panel.patch(self.leather if j%2 else self.stitch,
+                             lambda u,k:pocket(u,abs(v-.005*(j+.84*k)),2.9+.33*sin(pi*u)),
+                             4,1,flip=(side>0)==(v==1))
 
     def sleeve(self,side):
         panel = self.piece('leather sleeve '+('L' if side>0 else 'R'))
-        rows = [(824,37,37),(862,38,38),(869,41,42),(877,49,48),(890,53,53),
-                (924,52,53),(965,51,52),(1005,52,53),(1060,54,53),(1120,55,58),
-                (1180,59,62),(1250,60,70),(1310,60,69),(1343,55,61),(1360,43,48),
+        # The flat cuff falls at y=452. Some length pools above each wrist.
+        base = 790 if self.girl else 787
+        wrist = base+56
+        rows = [(base,37,49),(base+12,37,44),(wrist-4,39,42),(wrist,40,43),
+                (wrist+4,44,46),(wrist+12,54,55),(wrist+19,57,57),(wrist+35,56,56),
+                (928,55,57),(965,54,57),(1005,56,57),(1060,57,58),(1120,59,61),
+                (1180,63,68),(1250,64,72),(1310,62,70),(1343,56,61),(1360,43,48),
                 (1371,28,29),(1375,16,17),(1376,.3,.3)]
+        def center(z):
+            cx=236-(z-828)*.09 if z<1060 else 215-(z-1060)*.124
+            cx-=max(0,z-1347)*.39
+            return cx+8.6*exp(-((z-909)/121)**2)+5*exp(-((z-1252)/88)**2)
+
         def sleeve(t,z,dr=0):
-            cx = 236-(z-828)*.09 if z<1060 else 215-(z-1060)*.124
-            cx -= max(0,z-1347)*.39
-            cx += 6*exp(-((z-902)/110)**2)
-            w,d = section(rows,z)
+            h=z-wrist
+            w,d=section(rows,z)
+            s,c=side*sin(t),cos(t)
             if not self.girl:
-                w *= 1-.092*exp(-((z-1300)/65)**2)
-            folds = max(0,min(1,(z-868)/16,(1190-z)/55))
-            dr += folds*(1.35*cos(6*t+z*.019)+3.5*cos(.139*z+sin(t*3)*2)*exp(-((z-1050)/98)**2)
-                        +4.1*sin(.16*z+2*cos(t*2))*exp(-((z-897)/34)**2))
-            return side*cx+(w+dr)*sin(t),z,(d+dr)*cos(t)
-        levels = sorted({*[r[0] for r in rows],*range(883,1160,11)})
+                w*=1-.074*exp(-((z-1300)/68)**2)
+            if 0<h<332:
+                # PU compresses into broad, oblique folds above the rib and
+                # along the inside bend of the elbow, with softened highlights.
+                k=side*.49
+                pinch=0.
+                if h<158:
+                    a=h-11*s-6*sin(3*t+k)
+                    pinch+=5.4*gathered((a-42)/11)
+                    pinch+=2.9*gathered((h+15*s+7*cos(2*t)-76)/13)
+                    pinch+=3.8*cos(8*t+k+.018*h)*exp(-((h-21)/24)**2)
+                    pinch-=2.8*exp(-((h-26)/32)**2)*sin(11*t+.012*h)
+                bend=z-1058
+                pinch+=5.3*gathered((bend+25*s+11*sin(2*t+k)+19)/13)
+                pinch+=4.7*gathered((bend-14*s-12*cos(3*t)+k*8-12)/11)
+                pinch+=3*gathered((bend+21*s+7*cos(2*t+k)-52)/12)
+                pinch+=1.6*sin(5*t+z*.011)
+                dr+=pinch*min(1,h/20,(332-h)/40)
+            bias=8*max(0,1-(z-base)/85)
+            return side*center(z)+(w+dr)*sin(t),z,bias+(d+dr)*c
+
+        levels = sorted({*[z for z,*_ in rows if z>=wrist],*range(wrist+8,1150,7)})
         panel.patch(self.leather,lambda u,v:sleeve(TAU*u,levels[round(v*(len(levels)-1))]),
-                    24,len(levels)-1,True)
-        panel.patch(self.rib,lambda u,v:sleeve(TAU*u,824,2-13*v),24,1,True,True)
-        self.trim(panel,lambda u,v,r:sleeve(TAU*u,824+44*v,2+r),24)
-        panel.seam(self.stitch,lambda v:sleeve(side*2.51,lerp(868,1340,v),.8),.92,44)
-        # The left arm bears the class numerals. The right arm carries the
-        # burgundy Hanbom shield, following the full curvature of the leather.
+                    32,len(levels)-1,True)
+        cuff = self.piece('ribbed cuff '+('L' if side>0 else 'R'))
+        self.trim(cuff,lambda u,v,r:sleeve(TAU*u,base+56*v,1.7+r),92)
+        cuff.patch(self.rib,lambda u,v:sleeve(TAU*u,base,1-1.9*v),32,1,True,True)
+        cuff.seam(self.seam,lambda u:sleeve(TAU*u,wrist-1,1.6),.81,40)
+        # Double topstitching follows the outer sleeve seam to the wrist.
+        # Keep its azimuth behind the class numbers on both sides.
+        seams = self.piece('sleeve seams '+('L' if side>0 else 'R'))
+        def outside(v,r=0):
+            z=lerp(wrist+2,1354,v)
+            return sleeve(side*(2.02+.26*v+r/60),z,1.05)
+        seams.seam(self.stitch,lambda v:outside(v),.92,64)
+        seam_stitches(seams,self.stitch,lambda v,r:outside(v,3+r*.33),83)
+        self.armhole(seams,side,center,sleeve)
+        # Flat photographs show the patches facing out. Worn sleeves rotate
+        # towards the side. The letters keep the aspect of their cut pattern.
         def patch(x,z,r):
-            return sleeve(side*pi/2+x/66,1245+z,2+r)
+            return sleeve(side*1.12+x/69,self.height(204)+z,1.15+r)
         if side>0:
             for year in ('24','25'):
                 numerals = self.piece('class numerals')
@@ -260,14 +419,44 @@ class Letterman(Uniform):
                     numeral(numerals,digit,73*i,patch)
         else:
             self.piece('embroidered arm crest').patch(
-                CREST,lambda u,v:patch((u-.5)*65,(v-.5)*79,1),18,14)
+                CREST,lambda u,v:patch((u-.5)*70,(v-.5)*85.2,1.3),18,14)
+
+    def armhole(self,seams,side,center,sleeve):
+        # Follow the actual set-in seam by intersecting both pattern surfaces.
+        # A second line of stitches is set 3 mm back from the folded edge.
+        for back in (False,True):
+            front = -1 if back else 1
+            def meet(z):
+                low,high = -pi*.48,min(.65, max(0,(self.dims(z)[0]-center(z))/64))
+                for _ in range(12):
+                    t=(low+high)*.5
+                    x,_,d=sleeve(side*t if not back else side*(pi-t),z)
+                    if abs(d)>abs(self.depth(x,z,back)):
+                        high=t
+                    else:
+                        low=t
+                return side*t if not back else side*(pi-t)
+            rows=[(z,meet(z)) for z in range(1114,1375,5)]
+            def stitch(v,r=0):
+                z=lerp(rows[0][0],rows[-1][0],v)
+                t=section(rows,z)[0]
+                return sleeve(t+front*side*r/61,z,1.32)
+            seams.seam(self.seam,stitch,1.20,len(rows)-1)
+            seam_stitches(seams,self.stitch,lambda v,r:stitch(v,3.8+r*.39),53)
+        # Shoulder seam joins the base of the collar to the sleeve head.
+        def shoulder(v,r=0):
+            x=lerp(90,161,v)
+            z=1386-19*v
+            return side*x,z+.4,r
+        seams.seam(self.seam,shoulder,.93,14)
+        seam_stitches(seams,self.seam,lambda v,r:shoulder(v,3.1+r*.38),15)
 
     def patches(self):
         h = self.piece('chenille H')
         def monogram(x,y,r):
-            # Uniform scaling preserves the source's 128 : 148 proportions.
-            x,z = 93+(x-64)*.59,1242+(74-y)*.59
-            return x,z,self.depth(x,z)+r+2
+            # The chest patch is centred at (279,201) on the front proof.
+            x,z = (279-CHEST_X)*1.94+(x-64)*.59,self.height(201)+(74-y)*.59
+            return x,z,self.depth(x,z)+r+1.8
         applique(h,MONOGRAM,monogram,4)
 
     def back(self):
@@ -281,8 +470,11 @@ class Letterman(Uniform):
             node.image = bpy.data.images.load(str(path),check_existing=True)
             node.image.pack()
         def point(u,v):
-            x,z = (.5-u)*305,973+314*v
-            return x,z,self.depth(x,z,True)-4
+            # Back-neck to waist, y=114–419. The baseline of the school
+            # script at y=310 sits 16 mm above the bottom of the UV panel.
+            x = (.5-u)*305
+            z = self.hem+(1412-self.hem)*(419-310)/(419-114)-16+314*v
+            return x,z,self.depth(x,z,True)-3.2
         panel=self.piece('embroidered back')
         panel.patch(name,point,36,36)
         edge_stitches(self,panel)
