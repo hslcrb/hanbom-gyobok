@@ -6,7 +6,7 @@ Blender 4.3.2와 Three.js로 만든 비공식 교복 연구 모델. [개발기](
 
 ## [GitHub Pages에서 열기](https://hslcrb.github.io/hanbom-gyobok/)
 
-[자수 작도 PDF](public/artwork/Hanbom.pdf) · [학잠 등판](https://hslcrb.github.io/hanbom-gyobok/?outfit=school&view=back) · [학생자치회 등판](https://hslcrb.github.io/hanbom-gyobok/?outfit=council&view=back) · [실 구조](https://hslcrb.github.io/hanbom-gyobok/?view=loom)
+[착장 변위](https://hslcrb.github.io/hanbom-gyobok/?outfit=council&view=field) · [얼굴 확대](https://hslcrb.github.io/hanbom-gyobok/?outfit=blazer&view=portrait) · [자수 작도 PDF](public/artwork/Hanbom.pdf) · [학잠 등판](https://hslcrb.github.io/hanbom-gyobok/?outfit=school&view=back) · [학생자치회 등판](https://hslcrb.github.io/hanbom-gyobok/?outfit=council&view=back) · [실 구조](https://hslcrb.github.io/hanbom-gyobok/?view=loom)
 
 앞면과 뒷면을 선택하면 상의만 볼 수 있다. 두 과잠의 자수 도안에서 SVG를 받거나 소매 버튼으로 24와 25를 변경한다. GLB에는 두 연도가 모두 들어 있으며 기본값은 25이다. Blender 아웃라이너에서는 Year25를 끄고 Year24를 켠다.
 
@@ -20,16 +20,23 @@ Node.js 22.12 이상 또는 24에서 `npm ci` 후 `npm run dev`를 실행한다.
 - 스니커즈 버튼은 신발만 분리해서 보여 준다. 여기서는 위아래로 돌려 바닥도 볼 수 있다.
 - 카메라 버튼은 현재 각도를 PNG로 저장한다. 원본과 개별 GLB는 모델 다운로드에서 받는다.
 
+## 착장에 적용한 실 단위 운동
+
+변위 탭에서 색은 옷의 기준 위치로부터 이동한 거리다. 0 mm는 남색, 6 mm 이상은 붉은색이다. 변위 재생을 끄면 해당 시점에서 멈춘다. 실별 계산 보기에서 학생과 상의·하의·양말을 고를 수 있다. [연결점 집계와 계산 기록](public/models/fabric.json)은 패널별 실 간격, 방향별 격자 크기, 평균제곱근 변위와 상대 운동, 각 의상에서 추출한 12 × 12 교차점의 운동 계수를 포함한다. 이 기록은 제품의 실측 데이터가 아니다.
+
+Blender에 이미 설정한 착장 형태를 기준으로 약한 바람에 대한 선형 운동을 미리 풀었다. 실마다 계산한 결과를 여섯 개 셰이프 키로 옮겼다. 운동을 적용한 의상 26개와 머리 2개의 개별 GLB에 8초 애니메이션을 내장했다. 실 구조 탭의 1cm 시편은 별도 학습용이다. 소스와 제한 사항은 [개발기](DEVLOG.md) 14~19절에서 확인할 수 있다.
+
 ## Blender
 
 `Hanbom.blend`의 Yun과 Jun 컬렉션 아래에 신체와 의상을 분리했다. 아웃라이너 필터에서 뷰포트 비활성화(모니터)와 렌더 비활성화(카메라) 열을 켠다. 기본 blazer 컬렉션을 두 열에서 끄고 원하는 상의를 켠다. 체육복은 기본 skirt 또는 trousers를 끄고 track에는 joggers, tee에는 shorts를 켠다. 1–192 프레임을 재생하면 머리카락과 옷이 움직인다. 전신 포즈용 본 리그는 없다.
 
-모델 제작 코드는 `studio/`에 있다. 원본을 직접 편집한 경우 재생성 전에 백업한다.
+모델 제작 코드는 `studio/`에 있다. 재생성 및 검사에는 Blender가 사용하는 Python에서 NumPy와 SciPy가 필요하다. 이 환경에서는 Blender 4.3.2, Python 3.13.5, NumPy 2.2.4, SciPy 1.15.3으로 확인했다. `blender -b --python-expr "import numpy, scipy"`로 확인한다. 원단을 다시 풀 때는 같은 형상의 해를 `.yarn-cache/`에 보관한다. 새 재단면이나 계산식에는 자동으로 새 키가 부여된다. 원본을 직접 편집한 경우 재생성 전에 백업한다.
 
 1. 학교 마크를 수정한 경우 `inkscape hanbom-emblem.svg -w 512 -o studio/badge.png`로 갱신한다.
 2. `npm run models`는 Blender 원본과 GLB 32개, 바람 데이터 파일을 덮어쓴다.
 3. `npm test`로 저장된 장면, 메시와 셰이프 키 변형, GLB 구조를 검사한다.
-4. `npm run previews`로 뷰어 썸네일을 다시 렌더링한다.
+4. `blender -b Hanbom.blend -t 2 --python-exit-code 1 -P studio/check_clearance.py`로 두 재킷의 손목과 밑단을 검사한다.
+5. `npm run previews`로 뷰어 썸네일을 다시 렌더링한다.
 
 원단 시편은 `npm run loom`으로 별도 생성한다. 총 33개 GLB를 검사하므로 시편도 존재해야 한다. 자수를 수정할 때는 `npm ci` 후 Inkscape와 Liberation Serif가 있는 환경에서 `python -m pip install pillow numpy scipy "fonttools[woff]"`, `python studio/lettering.py`를 모델 재생성보다 먼저 실행한다. 수치와 원단 물성은 제품도를 참고한 근사값이다.
 

@@ -78,7 +78,7 @@ function floor() {
 export async function studio(el, state, notice, stop) {
   const wind = await fetch(asset('/models/wind.json')).then((r) => r.json())
   const renderer = new T.WebGLRenderer({ antialias: true, alpha: true })
-  renderer.setPixelRatio(Math.min(Math.max(1.3, devicePixelRatio), 2))
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
   el.append(renderer.domElement)
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = T.PCFSoftShadowMap
@@ -137,10 +137,13 @@ export async function studio(el, state, notice, stop) {
       ? Math.max(0.46, (0.52 * h) / w) * half
       : Math.max(group.children.length === 1 ? 1.92 : 1.96, (1.36 * h) / w) *
         half
-    if (mode === 'portrait')
+    if (mode === 'portrait') {
+      // Frame the faces between the toolbars and leave breathing room above the hair.
       size =
-        Math.max(0.53, ((group.children.length > 1 ? 1.16 : 0.54) * h) / w) *
-        half
+        (group.children.length > 1
+          ? Math.max(0.56, (1.09 * h) / w)
+          : Math.max(0.445, (0.36 * h) / w)) * half
+    }
     if (mode === 'loom') size = Math.max(1.34, (1.37 * h) / w) * half
     if (['front', 'back', 'sleeve'].includes(mode))
       size = Math.max(0.78, (0.72 * h) / w) * half
@@ -158,7 +161,7 @@ export async function studio(el, state, notice, stop) {
               ? group.children[0].name === 'Yun'
                 ? 1.495
                 : 1.58
-              : 1.544) + panY
+              : 1.488) + panY
           : mode === 'wear' || mode === 'field' || court
             ? court
               ? 0.05 + panY
@@ -208,8 +211,13 @@ export async function studio(el, state, notice, stop) {
                 o.visible = o.name.startsWith('Year' + year)
               }
             })
+          const spacing = nextMode === 'portrait' ? 0.247 : 0.335
           root.position.x =
-            Object.keys(files).length === 1 ? 0 : id === 'Yun' ? -0.335 : 0.335
+            Object.keys(files).length === 1
+              ? 0
+              : id === 'Yun'
+                ? -spacing
+                : spacing
           root.scale.setScalar(id === 'loom' ? 100 : id === 'Jun' ? 1.055 : 1)
           return root
         }),
@@ -257,7 +265,8 @@ export async function studio(el, state, notice, stop) {
       const i = Math.floor(t)
       for (let k = 0; k < mesh.morphTargetInfluences.length; k++) {
         mesh.morphTargetInfluences[k] =
-          T.MathUtils.lerp(track[i][k], track[i + 1][k], t - i) * force
+          T.MathUtils.lerp(track[i][k], track[i + 1][k], t - i) *
+          (field.value ? 1 : force)
       }
     }
     renderer.render(scene, camera)
@@ -268,9 +277,10 @@ export async function studio(el, state, notice, stop) {
     if (!w || !h || document.hidden || now - last < 1000 / 48) return
     const dt = Math.min(0.1, (now - last) / 1000)
     last = now
+    if (document.querySelector('dialog[open]')) return
     if (state.spin) yaw += dt * 0.48
     if (state.wind) mixer?.update(dt)
-    if (state.wind || force > 0.001) time += dt
+    if (state.wind || (!field.value && force > 0.001)) time += dt
     if (!dirty && !state.spin && (court || (!state.wind && force === 0))) return
     force = T.MathUtils.damp(force, Number(state.wind), 7, dt)
     if (force < 0.001) force = 0

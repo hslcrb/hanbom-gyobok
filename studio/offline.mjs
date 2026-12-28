@@ -33,8 +33,17 @@ const css = result.outputFiles.find((f) => f.path.endsWith('.css')).text
 function unpack(items) {
   const urls = {}
   for (const [key, [type, text]] of Object.entries(items)) {
-    const data = Uint8Array.from(atob(text), (c) => c.charCodeAt(0))
-    urls[key] = URL.createObjectURL(new Blob([data], { type }))
+    Object.defineProperty(urls, key, {
+      configurable: true,
+      get() {
+        const data = Uint8Array.fromBase64
+          ? Uint8Array.fromBase64(text)
+          : Uint8Array.from(atob(text), (c) => c.charCodeAt(0))
+        const value = URL.createObjectURL(new Blob([data], { type }))
+        Object.defineProperty(urls, key, { value })
+        return value
+      },
+    })
   }
   globalThis.hanbomFiles = urls
 }

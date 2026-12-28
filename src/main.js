@@ -272,6 +272,10 @@ function update() {
   $('#shoes').title = footwear ? '전신으로 돌아가기' : '스니커즈만 보기'
   $('#shoes').setAttribute('aria-label', $('#shoes').title)
   $('#wind').disabled = footwear
+  const windTitle = mode === 'field' ? '변위 재생' : '바람 효과'
+  $('#wind span').textContent = windTitle
+  $('#wind').setAttribute('aria-label', windTitle)
+  $('#wind').title = windTitle
   $('#portrait').setAttribute('aria-pressed', mode === 'portrait')
   $('#portrait').title = mode === 'portrait' ? '전신으로 돌아가기' : '얼굴 확대'
   $('#portrait').setAttribute('aria-label', $('#portrait').title)

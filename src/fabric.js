@@ -42,7 +42,8 @@ function trace(report) {
       return sum + delta(a) * Math.cos(t) + delta(b) * Math.sin(t)
     }, 0),
   )
-  const limit = Math.max(1, ...values.map(Math.abs))
+  const maximum = Math.max(...values.map(Math.abs))
+  const limit = Math.max(1, maximum)
   const points = values
     .map((v, i) => `${12 + i * 2},${58 - (v * 43) / limit}`)
     .join(' ')
@@ -53,7 +54,7 @@ function trace(report) {
       <g font-size="13" fill="#575765"><text x="12" y="125">0초</text><text x="204" y="125" text-anchor="middle">4초</text>
       <text x="396" y="125" text-anchor="end">8초</text></g>
     </svg>
-    <p>주 패널의 ${first[0] + 7}행 ${first[1] + 7}열에서 두 실의 상대 변위는 최대 ${limit.toFixed(1)} μm입니다.</p>`
+    <p>주 패널의 ${first[0] + 7}행 ${first[1] + 7}열에서 두 실의 상대 변위는 최대 ${maximum.toFixed(1)} μm입니다.</p>`
 }
 
 export async function inspect(content, sets) {
