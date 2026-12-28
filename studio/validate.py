@@ -75,6 +75,34 @@ for path in files:
     assert magic==b'glTF' and version==2 and size==len(data) and typ==b'JSON'
     doc=json.loads(data[20:20+length])
     assert doc['meshes'] and not any('uri' in i for i in doc.get('images',[]))
+    if path.stem.endswith('-head'):
+        image_index=next(i for i,img in enumerate(doc['images']) if img['name']=='complexion')
+        image_view=doc['bufferViews'][doc['images'][image_index]['bufferView']]
+        start=28+length+image_view.get('byteOffset',0)
+        assert data[start:start+image_view['byteLength']]==Path(__file__).with_name('complexion.png').read_bytes()
+        painted=set()
+        for mesh in doc['meshes']:
+            for prim in mesh['primitives']:
+                mat=doc['materials'][prim['material']]
+                label=mat['name'].split('.')[0]
+                if label not in ('Complexion','Cornea','Lips'):
+                    continue
+                painted.add(label)
+                tex=mat['pbrMetallicRoughness']['baseColorTexture']
+                assert doc['textures'][tex['index']]['source']==image_index
+                assert 'TEXCOORD_'+str(tex.get('texCoord',0)) in prim['attributes']
+                if label=='Complexion':
+                    assert tex.get('texCoord',0)!=mat['normalTexture'].get('texCoord',0)
+                    # Under glTF, an active vertex colour also tints the face
+                    # texture. Every textured corner must be neutral white.
+                    acc=doc['accessors'][prim['attributes']['COLOR_0']]
+                    assert acc['componentType']==5123 and acc['normalized']
+                    buf=doc['bufferViews'][acc['bufferView']]
+                    start=28+length+buf.get('byteOffset',0)+acc.get('byteOffset',0)
+                    white=np.frombuffer(data,'<u2',acc['count']*4,start)
+                    assert (white==65535).all()
+        assert painted=={'Complexion','Cornea','Lips'}
+        assert sum(n.get('extras',{}).get('hairChains',0) for n in doc['nodes'])>1000
     if path.stem.endswith(('-council','-school')):
         # Catch stale exports even if the material and original file retain their names.
         style=path.stem.split('-')[-1]

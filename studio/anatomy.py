@@ -81,10 +81,10 @@ def neck(skin, girl):
     # The tapered throat follows the closed button line. The two broad
     # sternocleidomastoid ridges turn outwards under the jaw.
     sections = [(1310, 65, 56, 0), (1358, 49, 46, 0), (1388, 43, 43, 1),
-                (1415, 41, 41, 2), (1436, 41, 41.5, 2), (1456, 42, 43, 2),
+                (1415, 39.5, 41, 2), (1436, 40, 41.5, 2), (1456, 43, 43, 2),
                 (1476, 42, 45, 1), (1500, 42, 46, 1)]
     rows = []
-    for z,w,d,cy in profile(sections, 3):
+    for z,w,d,cy in profile(sections, 6):
         def point(a):
             u, v = sin(a), cos(a)
             tendon = bell(abs(u), .39+.0058*(z-1395), .15)*bell(z, 1430, 43)
@@ -92,7 +92,7 @@ def neck(skin, girl):
             r = (1.75*tendon+(1.3 if girl else 2.65)*larynx)*max(0,v)
             scale = 0 if girl else clamp((z-1390)/22)
             return ((w+scale*4+r)*u, cy-(d+r+scale*2)*v, z)
-        rows.append(obj.circle(48, point))
+        rows.append(obj.circle(76, point))
     for a,b in zip(rows, rows[1:]):
         obj.bridge(a,b)
     obj.faces.extend((rows[0][::-1], rows[-1]))
@@ -465,7 +465,7 @@ def complexion(obj, girl, arm=None):
     x,y,z = p.T
     x = np.abs(x)
     front = np.maximum(-n[:,1],0)
-    rgb = np.tile(np.array((246.,206.,180.) if girl else (239.,190.,159.)),(count,1))
+    rgb = np.tile(np.array((232.,197.,181.) if girl else (222.,180.,157.)),(count,1))
     def tint(weight, delta):
         rgb[:] += weight[:,None]*np.array(delta)
     g = _gaussian
@@ -486,7 +486,12 @@ def complexion(obj, girl, arm=None):
         tint(g(z,352.,79.)*g(x,91.,16.)*front,(2.,3.,7.))
         tint(g(z,162.,12.),(-8.,-11.,-9.))
     else:
-        tint(g(z,1462.,39.)*(.65+.35*front),(-26.,-29.,-27.))
+        # Soft contact under the chin and around the collar, including
+        # the lateral planes of the sternocleidomastoid muscle.
+        tint(g(z,1462.,36.)*(.58+.42*front),(-45.,-47.,-46.))
+        tint(g(x,27.+.23*(z-1430.),5.)*front,(-9.,-10.,-9.))
+        tint(g(x,4.,10.)*g(z,1422.,12.)*front,(4.,3.,3.))
+        tint(g(z,1413.+.004*x*x,1.9)*front,(-3.,-5.,-4.))
         tint(g(z,1399.,13.),(-9.,-11.,-10.))
     tint(np.sin(x*.19+y*.04)*np.cos(z*.16)+.55*np.sin(x*.61-z*.39),(1.,1.75,1.4))
     colors = np.ones((count,4),dtype=np.float32)

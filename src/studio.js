@@ -31,6 +31,13 @@ async function piece(name) {
           if (m.name.startsWith('Metal')) m.metalness = 0.32
           if (m.sheen) m.sheen = 0.7
           if (m.normalMap) m.normalMap.anisotropy = 4
+          // Thin ribbon tips cover fractions of a pixel at wardrobe scale.
+          // Limit their glints under the small directional studio lights.
+          if (/^Silk[_ ]hair/.test(m.name)) {
+            m.anisotropy = 0.16
+            m.specularIntensity = 0.15
+            m.normalScale.multiplyScalar(0.72)
+          }
           if (
             m.vertexColors &&
             name.endsWith('head') &&
@@ -225,6 +232,10 @@ export async function studio(el, state, notice, stop) {
       if (token !== request) return
       const changed = mode !== nextMode
       mode = nextMode
+      if (changed) {
+        const floor = mode === 'portrait' && w * h < 2200000 ? 1.4 : 1
+        renderer.setPixelRatio(Math.min(Math.max(devicePixelRatio, floor), 2))
+      }
       court = mode === 'court'
       field.value = mode === 'field'
       key.castShadow = !field.value && !court && mode !== 'loom'

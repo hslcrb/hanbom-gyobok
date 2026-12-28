@@ -1,13 +1,14 @@
 """Parametric heads for the Hanbom uniforms.
 
-Model in mm, with origin at eye level. -Y is forward. Each surface is
-painted in sRGB at its vertices, for the same gradients in Blender and glTF.
+Model in mm, with origin at eye level. -Y is forward. The pigment chart
+uses these coordinates before the head is fitted to the body.
 """
 from functools import lru_cache
-from math import atan2, cos, exp, pi, sin, sqrt
+from math import cos, exp, pi, sin, sqrt
 from random import Random
 
 import bpy
+import complexion
 import numpy as np
 from mathutils import Vector
 
@@ -191,14 +192,13 @@ PROFILE = [
 class Portrait:
     def __init__(self, girl):
         self.girl = girl
-        self.skin = rgb('f7cfb8' if girl else 'eaba9c')
+        self.skin = rgb('e5bfae' if girl else 'd8ad98')
         self.dermis = painted('Complexion', .52, .29)
         skin_shader = self.dermis.node_tree.nodes.get('Principled BSDF')
         skin_shader.inputs['Subsurface Weight'].default_value = .095
         skin_shader.inputs['Subsurface Scale'].default_value = .002
         microdetail(self.dermis,False)
         self.brow = rgb('3b2830' if girl else '2d2024')
-        self.ink = rgb('241522' if girl else '23161b')
         self.face = Mesh('Face', self.dermis)
         self.lines = Mesh('Brows and lashes', painted('Eyeliner', .65, .13))
         self.eye_center, self.eye_width = ((30.69,15.21) if girl else (32.98,15.16))
@@ -232,8 +232,8 @@ class Portrait:
         k = min(1,max(-1,k))
         tilt = k*(1.21 if self.girl else 1.15)+side*.28
         scale = (1.-k*k)**.74*(1+.028*side)
-        top = (5.44 if self.girl else 4.67)*(1-.09*k)
-        base = (4.11 if self.girl else 3.65)*(1+.11*k)
+        top = (5.75 if self.girl else 4.88)*(1-.09*k)
+        base = (4.46 if self.girl else 3.84)*(1+.11*k)
         caruncle = .30*gauss((k+.89)/.085)
         return tilt-base*scale+caruncle, tilt+top*scale-caruncle
 
@@ -284,36 +284,9 @@ class Portrait:
         r, f, b, q = self.profile(z)
         return (b+f)*.5 - (b-f)*.5*max(0, 1-(x/r)**2)**(.5*q)+self.contour(x,z)
 
-    def paint(self, x, z):
-        a = abs(x)
-        c = mix(self.skin, rgb('f59789' if self.girl else 'e78d7a'),
-                (.28 if self.girl else .20)*gauss((z+21)/13)*gauss((a-44)/24))
-        c = mix(c, rgb('e78874'), .43*gauss(x/11)*gauss((z+34)/7))
-        c = mix(c, rgb('b86558'), .40*gauss(x/11)*gauss((z+39)/3))
-        c = mix(c, rgb('f2897b'), .26*gauss(x/22)*gauss((z+58)/9))
-        c = mix(c, rgb('bf7465'), .31*gauss((a-33)/20)*gauss((z-6)/9))
-        c = mix(c, rgb('db8f77'), .30*gauss((a-36)/22)*gauss((z+8)/6))
-        c = mix(c, rgb('b77052'), .27*gauss((a-13.4)/5.1)*gauss((z+36)/4.8))
-        c = mix(c, rgb('a25341'), .48*gauss((a-8.2)/3.4)*gauss((z+38.9)/2.7))
-        c = mix(c, rgb('9e644d'), .27*gauss((a-15)/6)*gauss((z-2)/10))
-        c = mix(c, rgb('a56750'), .21*gauss((a-32)/15)*gauss((z+10)/3))
-        c = mix(c, rgb('ba7155'), .21*gauss((a-23)/5)*gauss((z+55)/4.8))
-        c = mix(c, rgb('b96959'), .22*gauss(x/13)*gauss((z+64)/3.1))
-        c = mix(c, rgb('ac614f'), .22*gauss((z-68)/32)+.17*gauss((z+98)/7))
-        # Diffuse shadows and warmth, with subtle asymmetric pigmentation.
-        c = mix(c,rgb('935747'), .23*gauss((a-16.4)/2.6)*gauss((z+35.5)/4.6))
-        c = mix(c,rgb('804732'), .17*gauss((a-16+.45*(z+39))/4)*gauss((z+44)/10))
-        c = mix(c,rgb('e5a18b'), .41*gauss((a-28)/17)*gauss((z+18)/12))
-        c = mix(c,rgb('bb6c5c'), .15*gauss((a-56)/12)*gauss((z+22)/36))
-        c = mix(c,rgb('995447'), .27*gauss((a-15)/14)*gauss((z+42)/2))
-        c = mix(c,rgb('935747'), .26*gauss((a-24)/4)*gauss((z+56)/3))
-        if not self.girl:
-            c = mix(c,rgb('a58978'),.10*gauss(a/35)*gauss((z+69)/19))
-        return tone(c, .99+.009*sin(3*x+cos(x*z))+.01*cos(x*.39+z*1.3))
-
     def sculpt(self):
         # Concentrate vertices around eyes / lips. Extend the mandible at the back.
-        levels = list(range(-103,-73,2))
+        levels = [j/2 for j in range(-206,-146)]
         levels += list(range(-73,-45))+[j/2 for j in range(-90,-54)]
         levels += list(range(-27,-11))+[j/2 for j in range(-22,26)]
         levels += [13,15,17,19,21,24,27,32,38,48,58,67,76,86,94,102,112,118,120]
@@ -326,13 +299,12 @@ class Portrait:
             x, d = r*sin(t), cos(t)
             if d >= 0:
                 y = self.y(x, z)
-                color = self.paint(x,z)
             else:
                 y = (f+b)*.5 - (b-f)*.5*d
-                color = self.skin
+            color = self.skin
             z += (7.7 if self.girl else 2.75)*max(0,(-z-70)/33)**1.42
             return (x,y,z), color
-        self.face.grid(184, len(levels)-1, base, wrap=True)
+        self.face.grid(224, len(levels)-1, base, wrap=True)
 
     def stroke(self, mesh, sample, color, n=26, flip=False):
         """Paint curved strips with a normally interpolated width."""
@@ -357,10 +329,7 @@ class Portrait:
         def sclera(u,v):
             k = (2*u-1)*.9999
             lo,hi = self.aperture(k,side)
-            c = mix(rgb('d3b8ae'),rgb('f5eee5'),1-k*k)
-            c = mix(c,rgb('725b68'),.72*v**2.5+.17*k*k+.21*(1-v)**4)
-            c = mix(c,rgb('c17b71'),.93*gauss((k+.94)/.147))
-            return surface(k,lo+(hi-lo)*v),c
+            return surface(k,lo+(hi-lo)*v),self.skin
         self.eyes.grid(41,15,sclera,flip=side<0)
 
         radius = 6.22 if woman else 5.83
@@ -372,19 +341,9 @@ class Portrait:
             lo,hi = self.aperture(k,side)
             lo,hi = max(lo,height-h),min(hi,height+h)
             z = lo+(hi-lo)*v
-            y = (z-height)/radius
-            r = sqrt((x/radius)**2+y*y)
-            angle = atan2(x,y*radius)
-            pupil = rgb('151115')
-            c = mix(rgb('47302a'),rgb('845532' if woman else '714626'),-y+.17)
-            c = mix(c,pupil,(r-.79)*5.7)
-            c = mix(c,pupil,(.46-r)*23)
-            c = mix(c,rgb('201519'),.93*max(0,y))
-            c = tone(c,1+(.21*sin(43*angle)+.15*sin(21*angle+r*7))*gauss((r-.61)/.17))
-            c = mix(c,rgb('95a9be'),.16*gauss((y-.37)/.27)*gauss((x+side*2)/3.5))
-            return surface(k,z,.146),c
+            return surface(k,z,.146),self.skin
         self.eyes.grid(46,32,iris,flip=side<0)
-        for x,z,w,h in [(-2.12*side,2.64,.61,.59),(-1.20*side,2.77,.27,.26),(2.61*side,-1.87,.29,.21)]:
+        for x,z,w,h in [(-2.12*side,2.64,.30,.29),(-1.20*side,2.77,.11,.10),(2.61*side,-1.87,.14,.09)]:
             point = surface((offset+x)/width,z,.32)
             self.stars.oval(point,(w,.15,h),rgb('fff9f0'),10,6)
 
@@ -396,18 +355,8 @@ class Portrait:
                 weight = max(0.,1-k*k)**.43
                 lo,hi = self.aperture(k,side)
                 z = (hi if upper else lo)+(1 if upper else -1)*weight*(4.25*v-.22)
-                p = self.paint(x,z)
                 relief = .17+.67*gauss((v-.12)/.20)+.47*gauss((v-.50)/.27)
-                c = mix(p,rgb('ce8e76'),.51*gauss((v-.27)/.23))
-                if upper:
-                    c = mix(c,self.ink,1.18*gauss((v-.135)/.14)*(.78+.32*u))
-                    c = mix(c,rgb('8f5340'),.51*gauss((v-.76)/.092))
-                else:
-                    c = mix(c,rgb('f7c7b8'),.73*gauss((v-.09)/.05))
-                    c = mix(c,rgb('a06553'),.58*gauss((v-.24)/.15))
-                    c = mix(c,rgb('df9580'),.38*gauss((v-.82)/.19))
-                c = mix(c,self.paint(x,z), v**6)
-                return (x,self.y(x,z)-relief*weight-.074,z),c
+                return (x,self.y(x,z)-relief*weight-.074,z),self.skin
             self.face.grid(44,17,margin,flip=(side<0)==upper)
             count = 59 if upper else 35
             for i in range(count):
@@ -427,17 +376,16 @@ class Portrait:
         def eyebrow(u):
             f = max(0.,min(1.,u))
             peak = sin(f*pi*.81)
-            z = 18.48+3.75*peak-5*f*f if woman else 14.66+3.36*peak-2.21*f*f
+            z = 17.48+3.75*peak-5*f*f if woman else 16.3+3.36*peak-2.21*f*f
             thickness = (3.77 if woman else 5.92)*(1-f**3)*(1-.59*gauss(f/.11))
             return side*(12.4+38.5*f),z+.31*side,thickness+1.71*max(.0,sin(pi*f))**.5
 
         def base(u,v):
             x,z,h = eyebrow(u)
             z += h*(v-.5)*1.31
-            blend = (sin(pi*v)**1.31)*(.55 if woman else .64)*sin(pi*u)**.3
-            return (x,self.y(x,z)-.18,z),mix(self.paint(x,z),self.brow,blend)
+            return (x,self.y(x,z)-.18,z),self.skin
         self.face.grid(28,7,base,flip=side<0)
-        for i in range(178 if woman else 223):
+        for i in range(51 if woman else 72):
             f = rng.uniform(.01,.94)
             v = rng.uniform(-.56,.37)
             length = rng.uniform(.078,.185)*min(.92,.42+f*2)
@@ -451,20 +399,8 @@ class Portrait:
                 return (x,self.y(x,z)-.31-.24*sin(pi*u),z),mix(self.brow,self.skin,tint)
             self.lines.grid(4,1,hair,flip=side<0)
 
-    def complexion(self):
-        # A few subtle sun spots to break the mirror symmetry of the cheeks.
-        marks = [(-42,-18,.51),(-30,-24,.22),(22,-69,.34)] if self.girl else [(37,-30,.50),(-28,-16,.36),(51,-18,.36)]
-        for x,z,r in marks:
-            def patch(u,v):
-                xx,zz = x+r*(u*2-1),z+r*(v*2-1)
-                d = ((xx-x)**2+(zz-z)**2)/r**2
-                c = mix(self.paint(xx,zz),rgb("683f2b"),.89*exp(-2*d))
-                return (xx,self.y(xx,zz)-.09,zz),c
-            self.face.grid(5,5,patch)
-
     def mouth(self):
         w = 22.15 if self.girl else 24.44
-        shadow, lip = (rgb('732e28'), rgb('d98377')) if self.girl else (rgb('753829'), rgb('c77e69'))
         def seam(k):
             smile = -57.1+3.54*k*k if self.girl else -60.7+2.01*k*k
             return smile-.19*gauss(k/.21)+.42*gauss((abs(k)-.30)/.17)+(.56 if self.girl else -.47)*k
@@ -476,25 +412,20 @@ class Portrait:
             h = (1-k*k)**1.19
             t = v*2-1
             z = seam(k)+t*(high if t>0 else low)*h
-            c = mix(lip,self.paint(x,z),abs(t)**2.1)
-            c = mix(c,shadow,.38*max(t,0)+.82*gauss(t/.18))
-            c = mix(c,rgb('ffd4b7'),.32*gauss(k/.43)*gauss((v-.25)/.14))
             striae = sin(k*108+sin(9*k)+5*v)+.71*cos(k*137+4*v)
-            c = tone(c,1+.042*striae*(1-abs(t))-.11*abs(k)**5)
             depth = .15+(.51+1.44*gauss((t-.46)/.39)+1.63*gauss((t+.47)/.47))*h*(1-t**4)
             depth += .08*striae*h*sin(pi*v)
-            return (x,self.y(x,z)-depth,z),c
+            return (x,self.y(x,z)-depth,z),self.skin
         self.lips.grid(86,26,patch)
         def smile(u):
             k = u*2-1
             return k*w,seam(k),.24+.6*gauss(k/.55)+.48*abs(k),.34+1.16*(1-k*k)**1.1
-        self.stroke(self.lips,smile,shadow,54)
+        self.stroke(self.lips,smile,self.skin,54)
         for s in (-1,1):
             def nostril(u,v):
                 x = .34+s*(4.13+7.39*u)*(1 if self.girl else 1.07)
                 z = -39.78+.89*sin(pi*u)+1.58*u + (v-.52)*2.4*sin(pi*u)**.72
-                tint = .85*gauss((u-.47)/.51)*gauss((v-.49)/.41)
-                return (x,self.y(x,z)-.24,z),mix(self.paint(x,z),rgb('582d24'),tint)
+                return (x,self.y(x,z)-.24,z),self.skin
             self.face.grid(15,8,nostril,flip=s<0)
 
     def ears(self, side):
@@ -521,11 +452,10 @@ class Portrait:
     def build(self):
         self.sculpt()
         self.mouth()
-        self.complexion()
         for side in (-1,1):
             self.eye(side)
             self.ears(side)
-        return [mesh.finish() for mesh in [self.face, self.eyes, self.stars, self.lines, self.lips]]
+        return [complexion.bind(self,mesh) for mesh in (self.face,self.eyes,self.lips)] + [self.stars.finish(),self.lines.finish()]
 
 
 class Hairstyle:
@@ -534,64 +464,94 @@ class Hairstyle:
         self.girl = girl
         self.random = Random(302 if girl else 508)
         self.detail = Random(1903 if girl else 1825)
-        self.base = rgb('211a1b' if girl else '1d1818')
-        self.glint = rgb('624340' if girl else '52433e')
-        fiber = painted('Silk hair', .36, .25)
+        self.base = rgb('211917' if girl else '1e1918')
+        self.glint = rgb('513b36' if girl else '463630')
+        fiber = painted('Silk hair', .49, .105)
+        shader = fiber.node_tree.nodes.get('Principled BSDF')
+        shader.inputs['Anisotropic'].default_value = .43
+        shader.inputs['Anisotropic Rotation'].default_value = .25
         microdetail(fiber,True)
         self.hair = Mesh('Part and fringe', fiber)
         self.long = Mesh('Flow • lengths', fiber)
 
     def shade(self, z, phase, light=1.):
-        value = .25*gauss((z-65-3*sin(phase))/13)
-        value += .10*gauss((z-73-sin(phase*2))/4)
-        value += .18*gauss((z+184+8*cos(phase/2))/40)
-        value += .16*gauss((z+350)/100)
+        value = .15*gauss((z-59-13*sin(phase))/22)
+        value += .1*gauss((z-76-7*sin(phase*2))/7)
+        value += .16*gauss((z+184+13*cos(phase/2))/55)
+        value += .23*gauss((z+365)/130)
         return tone(mix(self.base,self.glint,value),light)
 
     def strand(self, path, theta=0., depth=.43, steps=14, edges=8, flow=False, tint=1.):
-        """Sweep an oval along a cubic spline through (x,y,z,half-width)."""
+        """Sweep a support volume, then comb separate tapered filaments over it."""
+        mesh = self.long if flow else self.hair
         across = Vector((cos(theta),sin(theta),0))
         phase = self.random.random()*2*pi
-        mesh = self.long if flow else self.hair
         cache = []
+        rand = self.detail.uniform
+        wide = max(k[3] for k in path)>5
+        split = rand(.55,.72) if not flow else rand(.75,.88)
+        twist = rand(-.21,.21)
         for j in range(steps+1):
             t = j/steps
             x,y,z,w = spline(path,t)
             p = Vector(spline(path,max(t-.005,0))[:3])
             q = Vector(spline(path,min(1,t+.005))[:3])
-            direction = (q-p).normalized()
-            outward = direction.cross(across).normalized()
-            width = outward.cross(direction).normalized()
-            w = max(.06,w)
-            cache.append((Vector((x,y,z)),width*w,outward*(w*depth),
-                          self.shade(z,phase,tint*(.86+.14*sin(pi*t)))))
+            tangent = (q-p).normalized()
+            n = tangent.cross(across).normalized()
+            turn = twist*sin(pi*t*1.35)
+            r = (cos(turn)*across + sin(turn)*n)
+            n = tangent.cross(r).normalized()
+            r = n.cross(tangent).normalized()
+            w = max(.015,w)
+            center = Vector((x,y,z))
+            # Subtle off-axis movement breaks the combed, cylindrical profile.
+            center += n*(.05*w*sin(12*t+phase))
+            c = self.shade(z,phase,tint*(.77+.22*sin(pi*t)+.085*t))
+            cache.append((center,r,n,tangent,w,c))
+
         def ring(u,v):
-            o,r,n,c = cache[round(v*steps)]
-            angle = u*2*pi
-            color = tone(c, .91+.13*cos(angle)+.06*cos(3*angle+phase))
-            return o+r*sin(angle)+n*cos(angle),color
+            o,r,n,_,w,c = cache[round(v*steps)]
+            a = u*2*pi
+            # Let the solid form recede ahead of the ends of its child fibres.
+            f = max(0,(v-split)/(1-split))
+            w *= max(.023,1-f*f*(3-2*f))
+            luster = .94+.12*cos(a)+.13*cos(4*a+phase)+.05*sin(3*a+v*5)
+            return o+(r*sin(a)+n*depth*cos(a))*w,tone(c,luster)
         mesh.grid(edges,steps,ring,flip=True,wrap=True)
 
-        # The main locks define mass. Fine ribbons vary in hue, separation
-        # and twist along the same frame. Tips stray farther from the core.
-        count = 10 if edges >= 8 else (1 if edges<5 else 2)
-        for i in range(count):
-            angle = self.detail.uniform(-1.49,1.49)
-            spin = self.detail.uniform(-.58,.58)
-            scale = self.detail.uniform(.074,.184)
-            brightness = self.detail.choice([.49,.69,.86,1.24,1.39,1.67])
-            fly = self.detail.uniform(1.9,5.1) if i<3 else self.detail.uniform(.13,.7)
-            extension = self.detail.uniform(2,10) if i%3==0 else 0
+        if not wide:
+            return
+        # Full-length fibres are fine. Shorter split tufts emerge from the
+        # same root volume, widen and then taper to independently combed tips.
+        bundles = 8 if flow else 10
+        for i in range(bundles+5):
+            tip = i < bundles
+            start = int(steps*.54) if tip else 0
+            ratio = (i+.45+rand(-.35,.35))/bundles if tip else rand(.02,.98)
+            spread = 1.98*ratio-.99
+            lift = sqrt(max(.05,1-spread*spread))
+            brightness = rand(.69,1.53) if tip else rand(.55,1.82)
+            fly = rand(.26,1.34) if tip else rand(.72,4.3)
+            curl = rand(-.9,.9)
+            divergence = rand(-2.6,2.6)+spread*(7 if flow else 5.4)
+            extension = rand(-9,10) if tip else rand(-5,12)
+            if flow:
+                extension *= 1.9
+            radius = rand(.56,1.41) if tip else rand(.06,.19)
             def fiber(u,v):
-                o,r,n,c = cache[round(v*steps)]
-                a = angle+spin*sin(v*pi*.76)
-                surf = r*sin(a)+n*cos(a)
-                offset = .04+fly*(.15+.85*sin(v*pi*.65)**2)
-                p = o+surf+surf.normalized()*offset
-                p += (r*cos(a)-n*sin(a)).normalized()*((u-.5)*scale*2*(1-v**4))
-                p.z -= extension*v**7
-                return p,tone(c,brightness)
-            mesh.grid(1,steps,fiber,flip=True)
+                j = start+round(v*(steps-start))
+                t = j/steps
+                o,r,n,tangent,w,c = cache[j]
+                # At the free edge the guide tapers, but its offshoots do
+                # not collapse on its centreline.
+                travel = v**2 if tip else t**5
+                width = spread*w+travel*divergence+curl*sin(5*v)*t
+                level = lift*depth*w+fly*(.22+.78*sin(pi*v*.72)**2)
+                axis = r*lift-n*spread*.58
+                h = radius*max(.012,1-v**1.4)
+                p = o+r*width+n*level+tangent*(extension*travel)+axis*((u*2-1)*h)
+                return p,tone(c,brightness*(.98+.10*sin(5*t+phase)))
+            mesh.grid(1,steps-start,fiber,flip=True)
 
     def cap(self):
         def sample(u,v):
@@ -601,28 +561,28 @@ class Hairstyle:
             if not self.girl:
                 edge -= .13+.09*gauss(cos(t)/.19)
             phi = (1-v)*edge+.002
-            z = 18+115*cos(phi)
-            x = (88 if self.girl else 89)*sin(t)*sin(phi)
-            y = 6-108*cos(t)*sin(phi)
+            z = 18+111*cos(phi)
+            x = (88 if self.girl else 88.6)*sin(t)*sin(phi)
+            y = 6-102*cos(t)*sin(phi)
             return (x,y,z),self.shade(z,18*t,.81)
         self.hair.grid(61,25,sample,wrap=True)
         if not self.girl:
             return
         for side in (-1,1):
             # Sweep crown ridges from the part, exposing a narrow hairline.
-            for i in range(9):
-                t = -.82+i*.205
-                start = (1.2*side, 6+106*sin(t), 18+113*cos(t), 2.1)
+            for i in range(13):
+                t = -.92+i*.146
+                start = (1.2*side, 6+103*sin(t), 18+110*cos(t), 1.1)
                 path = [start]
                 for j in range(1,6):
                     a = j*.29
-                    x = (89 if self.girl else 91)*sin(a)
-                    y = 6+108*sin(t)*cos(a*.82)
-                    z = 18+113*cos(t)*cos(a)
+                    x = 88*sin(a)
+                    y = 6+105*sin(t)*cos(a*.82)
+                    z = 18+109*cos(t)*cos(a)-1.19*sin(i*1.36)
                     path.append((side*x,y,z,5+6*cos(a*.85)))
                 end = (-1 if self.girl else 10) - i*1.7
                 path.append((side*(88 if self.girl else 87),y, end, 1))
-                self.strand(path,side*1.56,.10,17,tint=self.random.uniform(.87,1.12))
+                self.strand(path,side*1.56,.11,16,tint=self.random.uniform(.87,1.12))
 
     def fringe(self):
         # Uneven, curved bangs with a few flyaway hairs.
@@ -637,17 +597,17 @@ class Hairstyle:
             for i,path in enumerate(paths):
                 lift = ([8,6,12,2,-3] if s<0 else [7,14,7,5,5])[i]
                 swing = ([-5,-2,7,4,0] if s<0 else [-7,-3,8,2,0])[i]
-                points = [(s*(x+swing*(j/4)**3), y+2*j/4, z+lift*(j/4)**3,
+                points = [(s*(x+swing*(j/4)**3), y-1.7*sin(pi*j/4), z+lift*(j/4)**3,
                            w*(1.18-.53*(j/4)**3)) for j,(x,y,z,w) in enumerate(path)]
-                core = [(x,y,z+(j/4)**4*[22,23,12,5,0][i],w) for j,(x,y,z,w) in enumerate(points)]
-                self.strand(core,s*i*.126,.18,steps=20,tint=self.random.uniform(.93,1.12))
+                core = [(x,y,z+(j/4)**4*[16,14,10,5,0][i],w) for j,(x,y,z,w) in enumerate(points)]
+                self.strand(core,s*i*.126,.19,steps=18,tint=self.random.uniform(.93,1.12))
                 # Split, uneven wisps below the fringe.
                 for k in range(10):
                     shift = self.random.uniform(-6,6)
-                    extra = self.random.uniform(-6,8)
+                    extra = self.random.uniform(-6,7)
                     pts = [(x+s*(k-5)*1.2+shift*(j/4)**3, y-2.14, z-extra*(j/4)**4,
-                            w*self.random.uniform(.038,.097)) for j,(x,y,z,w) in enumerate(points)]
-                    self.strand(pts,s*i*.13,.29,14,4,tint=self.random.uniform(.8,1.36))
+                            w*self.random.uniform(.019,.069)) for j,(x,y,z,w) in enumerate(points)]
+                    self.strand(pts,s*i*.13,.29,12,4,tint=self.random.uniform(.8,1.36))
         self.strand([(-3,-58,109,4),(-8,-94,84,4),(-3,-108,46,1.4),(-6,-102,17,.13)],-.05)
         self.strand([(-3,-58,109,2),(1,-95,82,3),(4,-110,41,1.3),(2,-106,11,.08)],.05)
 
@@ -716,51 +676,64 @@ class Hairstyle:
                          (s*66,-66,-54,3),(s*61,-58,-91,.12)],s*.68,.54)
 
     def fan(self,path,theta,sign):
-        self.strand(path,theta,.27,19,tint=self.random.uniform(.90,1.13))
-        for k in range(4):
+        self.strand(path,theta,.23,18,tint=self.random.uniform(.90,1.13))
+        for k in range(3):
             drop = self.random.uniform(-3,8)
             drift = self.random.uniform(-13,11)
             fine = [(x+sign*(k-2)*3+drift*(j/5)**3,y-w*.38,
                      z-drop*(j/5)**3,w*self.random.uniform(.017,.062))
                     for j,(x,y,z,w) in enumerate(path)]
-            self.strand(fine,theta,.28,15,4,tint=self.random.uniform(.84,1.23))
+            self.strand(fine,theta,.25,12,4,tint=self.random.uniform(.84,1.23))
 
     def crop(self):
         # Offset part with lifted roots, swept across the brow. Broad
         # shapes carry the silhouette, flyaways trace smaller arcs.
-        for i in range(10):
-            q = i/9
-            end = 26+8*sin(1.3*pi*q)-17*q+self.random.uniform(-5,6)
-            path = [(21-12*q,3+55*q,126,5),
-                    (21-41*q,-55+22*q,118+10*sin(4*q),17),
-                    (16-56*q,-93+39*q,93+14*sin(5*q),20),
-                    (8-72*q,-106+55*q,69+9*sin(q*4),17),
-                    (4-84*q,-107+60*q,45+5*sin(q*5),10),
-                    (14-92*q,-102+66*q,end,.26)]
+        for i in range(13):
+            q = i/12
+            end = 26+6*sin(1.3*pi*q)-13*q+self.random.uniform(-5,6)
+            path = [(18-15*q,2+40*q,124,3),
+                    (17-44*q,-53+24*q,119+6*sin(4*q),11),
+                    (13-56*q,-91+41*q,96+5*sin(5*q),13),
+                    (4-74*q,-107+55*q,68+9*sin(q*4),12),
+                    (4-82*q,-108+62*q,45+5*sin(q*5),8),
+                    (14-94*q,-100+63*q,end,.06)]
             self.fan(path,-.86*q,1)
-        for i in range(6):
-            q = i/5
-            path = [(22-11*q,5+49*q,125,6),
-                    (41,-37+29*q,117,15),
-                    (45+24*q,-84+38*q,93,17),
-                    (51+26*q,-87+44*q,66,16),
-                    (52+31*q,-81+42*q,42,11),
-                    (51+28*q,-72+36*q,24-26*q+self.random.uniform(-6,4),.27)]
-            self.fan(path,.75+.61*q,-1)
-        self.strand([(21,-30,122,4),(18,-79,105,9),(6,-103,81,15),
-                     (-1,-111,56,8),(6,-109,33,4),(15,-104,22,.12)],.03,.43,19,tint=1.06)
+        for i in range(8):
+            q = i/7
+            path = [(20-12*q,5+44*q,125,4),
+                    (37,-37+29*q,116,11),
+                    (38+21*q,-84+46*q,95,14),
+                    (39+36*q,-91+48*q,66,10),
+                    (39+40*q,-88+48*q,42,9),
+                    (35+44*q,-84+46*q,24-21*q+self.random.uniform(-6,8),.15)]
+            self.fan(path,.52+.73*q,-1)
+        self.strand([(20,-36,119,3),(21,-82,103,5),(10,-102,78,8),
+                     (8,-109,55,6),(12,-105,36,4),(20,-101,21,.12)],.12,.23,17)
+        self.strand([(21,-30,122,4),(18,-79,105,9),(6,-103,81,9),
+                     (-1,-111,56,8),(6,-109,33,4),(14,-104,22,.12)],.03,.28,19,tint=1.03)
         self.strand([(22,-30,122,4),(18,-79,105,7),(8,-106,81,8),
                      (2,-115,56,4),(11,-112,32,2),(22,-104,24,.12)],.03,.36,19,tint=1.12)
         self.strand([(25,-37,118,4),(34,-83,91,8),(36,-96,68,10),
                      (36,-103,47,5),(28,-99,31,.14)],.48,.29,18,tint=1.1)
         self.strand([(25,-37,118,2),(31,-84,91,4),(32,-98,68,3),
                      (31,-104,44,1.7),(26,-96,34,.13)],.46,.29,18,tint=1.3)
+        # Loose hairs that curl in the opening of the part.
+        for i in range(12):
+            t = self.random.uniform(-5,5)
+            d = self.random.uniform(-5,7)
+            x = 17.4+t
+            path = [(18,-23,121,1),
+                    (x+4,-74,105,1.5),
+                    (x-3,-99,80+d,1.4),
+                    (x-3,-105,47+d,1.2),
+                    (x+6,-99,29+d,.06)]
+            self.strand(path,.33,.23,14,4,tint=self.random.uniform(.82,1.41))
         for s in (-1,1):
             # The temple and short hairs along the hairline above the ear.
             for i in range(11):
                 t = .81+i*.10
                 x,y = s*sin(t),-cos(t)
-                z = self.random.uniform(7,20)+2*i/10
+                z = self.random.uniform(8,19)+2*i/10
                 path = [(x*52,y*68,104,6),(x*81,y*103,59,11),
                         (x*85,y*105,31,9),(x*84,y*100,19,6),(x*82,y*97,z,.39)]
                 self.strand(path,s*t,.26,12,tint=self.random.uniform(.84,1.17))
@@ -782,13 +755,38 @@ class Hairstyle:
         for i in range(18):
             theta=1.84+i*(2*pi-3.68)/17
             c, s = cos(theta), sin(theta)
-            z_end = -26 - 39*(-c)+self.random.uniform(-5,5)
+            z_end = -21 - 40*(-c)+self.random.uniform(-4,4)
             path=[(22*s,12-40*c,122,4), (69*s,6-79*c,91,15), (84*s,7-104*c,30,15),
-                  (83*s,7-105*c,-4,15), (73*s,10-88*c,z_end*.74,10), (65*s,9-67*c,z_end,1.4)]
-            self.strand(path,theta,.55,tint=self.random.uniform(.81,1.04))
+                  (81*s,7-101*c,-4,15), (73*s,10-83*c,z_end*.74,11), (65*s,9-59*c,z_end,.12)]
+            self.strand(path,theta,.40,tint=self.random.uniform(.81,1.04))
+
+    def flyaways(self):
+        # Fine arches grow out of the crown before following the sweep of
+        # the underlying layers. These are independent, wind-driven guides.
+        rng = self.detail
+        for side in (-1,1):
+            for i in range(51):
+                t = rng.uniform(-1.31,1.08)
+                a = rng.uniform(-.17,.12)+(.02 if self.girl else .19)
+                b = rng.uniform(.81,1.69)
+                r = rng.uniform(.052,.126)
+                height = rng.uniform(.3,3.24)
+                skew = rng.uniform(-.47,.53)
+                c = self.shade(92,t*9,rng.uniform(.78,1.58))
+                def wisp(u,v):
+                    beta = a+side*b*v
+                    angle = t+skew*sin(pi*v*.55)
+                    lift = height*(sin(pi*v)**.72)-11*(2*v-1)**4
+                    radius = r*(1-v**2)*(2*u-1)
+                    x = (89+lift)*sin(beta)
+                    y = 6+(108+lift)*cos(beta)*sin(angle)+radius*cos(angle)
+                    z = 18+(114+lift)*cos(beta)*cos(angle)-radius*sin(angle)
+                    return (x,y,z),c
+                self.hair.grid(1,13,wisp,flip=side<0)
 
     def build(self):
         self.cap()
+        self.flyaways()
         if self.girl:
             self.fringe()
             self.lengths()
