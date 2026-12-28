@@ -11,7 +11,8 @@
     "models": "blender -b -t 3 --factory-startup --python-exit-code 1 -P studio/build.py",
     "previews": "blender -b Hanbom.blend -t 3 --python-exit-code 1 -P studio/previews.py",
     "test": "blender -b Hanbom.blend -t 2 --python-exit-code 1 -P studio/validate.py",
-    "offline": "node studio/offline.mjs"
+    "offline": "node studio/offline.mjs",
+    "pages": "bash studio/pages.sh"
   },
   "dependencies": {
     "@fontsource-variable/manrope": "^6.0.0",
