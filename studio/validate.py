@@ -43,6 +43,15 @@ for path in files:
     doc=json.loads(data[20:20+length])
     assert doc['meshes'] and not any('uri' in i for i in doc.get('images',[]))
     if path.stem.endswith(('-council','-school')):
+        # Catch stale exports even if the material and original file retain their names.
+        style=path.stem.split('-')[-1]
+        images={item['name']:doc['bufferViews'][item['bufferView']] for item in doc['images']}
+        for suffix in ('','-normal'):
+            name=style+suffix
+            buffer=images[name]
+            start=28+length+buffer.get('byteOffset',0)
+            embedded=data[start:start+buffer['byteLength']]
+            assert embedded==(Path(__file__).parent/(name+'.png')).read_bytes(),(path,name)
         years={n['name'][:6]:n for n in doc['nodes'] if n['name'].startswith('Year')}
         assert set(years)=={'Year24','Year25'}
         assert years['Year24'].get('scale')==[0,0,0]

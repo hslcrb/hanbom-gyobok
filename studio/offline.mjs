@@ -4,6 +4,7 @@ import { readFileSync, readdirSync, mkdirSync, writeFileSync } from 'node:fs'
 import { extname } from 'node:path'
 const files = {}
 const mimes = {
+  '.pdf': 'application/pdf',
   '.svg': 'image/svg+xml',
   '.json': 'application/json',
   '.webp': 'image/webp',

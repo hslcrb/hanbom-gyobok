@@ -201,7 +201,11 @@ $('#art').onclick = () => {
   download.href = img.src
   download.download = code + '.svg'
   download.textContent = '등판 SVG 저장'
-  $('#content').append(img, download)
+  const pdf = download.cloneNode()
+  pdf.href = asset('/artwork/Hanbom.pdf')
+  pdf.download = 'Hanbom.pdf'
+  pdf.textContent = '두 등판과 자수 작도 PDF 저장'
+  $('#content').append(img, pdf, download)
   const detail = document.createElement('img')
   detail.src = asset('/artwork/details.svg')
   detail.className = 'sheet'

@@ -6,7 +6,7 @@ Blender 4.3.2와 Three.js로 만든 비공식 교복 연구 모델. [개발기](
 
 ## [GitHub Pages에서 열기](https://hslcrb.github.io/hanbom-gyobok/)
 
-[학잠 등판](https://hslcrb.github.io/hanbom-gyobok/?outfit=school&view=back) · [학생자치회 등판](https://hslcrb.github.io/hanbom-gyobok/?outfit=council&view=back) · [실 구조](https://hslcrb.github.io/hanbom-gyobok/?view=loom)
+[자수 작도 PDF](public/artwork/Hanbom.pdf) · [학잠 등판](https://hslcrb.github.io/hanbom-gyobok/?outfit=school&view=back) · [학생자치회 등판](https://hslcrb.github.io/hanbom-gyobok/?outfit=council&view=back) · [실 구조](https://hslcrb.github.io/hanbom-gyobok/?view=loom)
 
 앞면과 뒷면을 선택하면 상의만 볼 수 있다. 두 과잠의 자수 도안에서 SVG를 받거나 소매 버튼으로 24와 25를 변경한다. GLB에는 두 연도가 모두 들어 있으며 기본값은 25이다. Blender 아웃라이너에서는 Year25를 끄고 Year24를 켠다.
 
@@ -32,6 +32,8 @@ Node.js 22.12 이상 또는 24에서 `npm ci` 후 `npm run dev`를 실행한다.
 4. `npm run previews`로 뷰어 썸네일을 다시 렌더링한다.
 
 원단 시편은 `npm run loom`으로 별도 생성한다. 총 33개 GLB를 검사하므로 시편도 존재해야 한다. 자수를 수정할 때는 `npm ci` 후 Inkscape와 Liberation Serif가 있는 환경에서 `python -m pip install pillow numpy scipy "fonttools[woff]"`, `python studio/lettering.py`를 모델 재생성보다 먼저 실행한다. 수치와 원단 물성은 제품도를 참고한 근사값이다.
+
+자수 작도 PDF는 `python studio/proof.py`로 갱신한다. 세 가지 SVG를 만드는 작업을 먼저 마친다. 이 단계는 Inkscape, Poppler의 pdfunite, Noto Sans CJK KR을 사용한다.
 
 ## GitHub Pages 게시
 
