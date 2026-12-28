@@ -60,3 +60,9 @@ Cloudflare에서 rhee.life 존을 관리하는 계정으로 [Workers & Pages](ht
 | 커스텀 도메인 | threeds.hanbomgyobok.rhee.life |
 
 빌드 단계는 Vite가 생성한 dist만 게시한다. `wrangler.jsonc`에 호스트와 정적 파일 경로를 지정했다. Git 연결과 자동 빌드 트리거는 Cloudflare 계정에서 별도로 활성화해야 한다. 계정 인증을 마친 CLI에서는 `npm run deploy`로 한 번 배포할 수 있다.
+
+### 대용량 파일과 얼굴 재질
+
+Workers 배포에서는 25 MiB를 넘는 통합 장면을 제외하고, 다운로드 링크는 같은 커밋의 공개 GitHub 원본으로 연결한다. GitHub Pages와 오프라인 파일에서는 원본이 포함된다. Git 작업 디렉터리에서 빌드 후 `npx wrangler deploy --dry-run`으로 업로드 대상을 검사할 수 있다.
+
+두 인물은 가상 캐릭터다. `studio/complexion.png`는 이 프로젝트를 위해 이미지 생성 도구로 제작한 피부 자료다. `studio/complexion.py`에서 각 인물의 눈꺼풀과 입술 등 45개 지점에 맞춰 3D 표면의 색 좌표를 구한다. 머리카락과 몸은 각각 독립된 메시로 편집할 수 있다. [개발기](DEVLOG.md) 21절에서 제작 순서와 한계를 확인할 수 있다.

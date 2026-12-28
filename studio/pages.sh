@@ -3,6 +3,7 @@
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 npm run build -- --base=./
+rm -f dist/.assetsignore dist/_redirects
 touch dist/.nojekyll
 remote=$(git ls-remote --heads origin refs/heads/gh-pages)
 parents=()
