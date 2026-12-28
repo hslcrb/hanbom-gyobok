@@ -1,6 +1,7 @@
 """Anatomy and pattern pieces. Profiles are measured in millimetres, floor up."""
 from math import pi, sin, cos, exp
 import bpy
+import anatomy
 
 def material(name, color, rough=.61):
     mat = bpy.data.materials.get(name)
@@ -53,114 +54,17 @@ def tube(name, mat, profile, sign=1, n=24, step=3, cap=True):
             for t in range(n)] for z,x,y,w,d in samples(profile,step)],cap=cap)
 
 def body(girl):
-    skin = material('Skin.Peach' if girl else 'Skin.Honey','ffdbc5' if girl else 'efbe9f')
+    skin = material('Skin.Peach' if girl else 'Skin.Honey','f6ceb4' if girl else 'efbe9f',.54)
     nail = material('Nails.Rose','f4bdaf' if girl else 'e3af98',.39)
 
     base = material('Cotton.Underlayer','434758')
-    tube('Neck',skin,[(1310,0,0,69,58),(1360,0,0,50,46),(1415,0,0,43 if girl else 46,43),
-                     (1465,0,1,45 if girl else 48,44),(1510,0,0,51,53)],n=40)
+    anatomy.visible_anatomy(girl,skin,nail)
     tube('Body core',base,[(855,0,0,130,81),(900,0,0,145,94),(1000,0,0,125,88),
             (1090,0,0,126 if girl else 142,85),(1215,0,0,151 if girl else 162,92),
             (1300,0,0,155 if girl else 165,81),(1345,0,0,140,66),(1363,0,0,44,42)],n=40)
     for side in [-1,1]:
-        arm(side,skin,nail,girl)
-        tube('Leg',skin,[(58,94,0,31,37),(116,94,2,32,36),(170,94,6,31,34),
-              (250,93,9,40,45),(335,90,11,51,56),(385,88,7,50,54),(449,86,1,43,48),
-              (490,85,-3,48,55),(523,84,0,50,56),(609,82,1,61,66),(739,78,0,74,83),
-              (825,69,0,70,81),(907,64,0,71,78)],side,n=32)
         tube('Safety shorts',base,[(812,68,0,72,80),(840,67,0,74,84),(859,65,0,77,86),
                                     (927,64,0,77,87)],side)
-    complexion(skin,girl)
-
-def arm(side,skin,nail,girl):
-    """Union the palm, thenar pad, thumb and four tapered fingers at the wrist."""
-    parts=[]
-    def flesh(rows):
-        parts.append(tube('Form',skin,rows,side,18,3))
-    flesh([(738,243,-11,12,32),(746,244,-11,16,38),(763,242,-9,17.7,37),
-           (784,241,-9,19.2,35),(807,240,-4,20,29),(828,236,0,21.5,26),
-           (850,234,1,22,25),(878,232,0,24,28),(960,224,1,32,37),
-           (1010,219,1,35,38),(1048,216,1,32,36),(1060,215,1,33,36),
-           (1077,213,1,32,36),(1120,208,0,36,40),(1215,196,0,42,45),
-           (1295,182,0,43,46),(1330,174,0,36,40),(1348,163,0,20,22)])
-    nails=[]
-    for i,(y,length,w) in enumerate([(-40,69,9.6),(-20,76,9.55),(0,71,9.25),(18,54,8)]):
-        x=244-i
-        z=746-length
-        flex=11+2*i+(2 if side<0 else 0)
-        xx=x-flex
-        yy=y+(i-1)*2
-        flesh([(z,xx,yy,2,2),(z+2,xx+1,yy,w*.64,w*.60),
-              (z+7,xx+2,yy,w*.82,w*.78),(z+14,xx+5,yy,w*.81,w*.78),
-              (z+18,xx+7,yy,w*.86,w*.87),(z+23,xx+8,yy,w*.82,w*.83),
-              (z+length*.53,x-2,yy,w*.90,w*.95),
-              (z+length*.64,x-1,y,w*.85,w*.89),(742,x,y,w,w),
-              (755,x-2,y+1,w+1,w+1),(765,x-4,y+2,w*.5,w*.5)])
-        nails.append(tube('Nail',nail,[(z+3,xx+7,yy,1,2),(z+6,xx+8.8,yy,1.6,w*.58),
-             (z+12,xx+11,yy,1.5,w*.52),(z+14,xx+11.4,yy,.7,w*.32)],side,14,2))
-    flesh([(719,218,-54,3,3),(722,219,-55,7,7),(731,221,-55,9,9),
-           (742,223,-54,9,10),(757,227,-48,11,12),(775,232,-36,15,16),(800,237,-22,13,11)])
-    flesh([(747,235,-28,8,10),(769,232,-30,13,17),(795,237,-20,13,14)])
-    nails.append(tube('Thumbnail',nail,[(722,219,-61,3,.7),(726,220,-63,5,1.7),
-                  (734,221,-63.9,5,1.4),(737,222,-63,3,.6)],side,12,2))
-    bpy.ops.object.select_all(action='DESELECT')
-    for ob in parts:
-        ob.select_set(True)
-    ob=parts[0]
-    bpy.context.view_layer.objects.active=ob
-    bpy.ops.object.join()
-    ob.name='Arm and hand'
-    ob.data.remesh_voxel_size=.0016
-    bpy.ops.object.voxel_remesh()
-    soften=ob.modifiers.new('Blend joints','SMOOTH')
-    soften.factor=.56
-    soften.iterations=5
-    bpy.ops.object.modifier_apply(modifier=soften.name)
-    decimate=ob.modifiers.new('Preserve contours','DECIMATE')
-    decimate.ratio=.088
-    bpy.ops.object.modifier_apply(modifier=decimate.name)
-    for f in ob.data.polygons:
-        f.use_smooth=True
-    for part in [ob,*nails]:
-        for v in part.data.vertices:
-            x,y,z=v.co
-            factor=(.942 if girl else 1.) if z<.89 else (1-.045*girl*max(0,1-(z-.89)/.32))
-            center=side*(.243-.103*max(0,z-.75))
-            v.co.x=center+(x-center)*factor
-            v.co.y=y*factor
-            v.co.z=z+(.008*girl*min(1,max(0,(.85-z)/.17)))
-
-def complexion(skin,girl):
-    """Soft colour variation around joints and cooler shadow below the jaw."""
-    from math import exp
-    nt=skin.node_tree
-    shader=nt.nodes.get('Principled BSDF')
-    base=shader.inputs['Base Color'].default_value[:3]
-    attr=nt.nodes.new('ShaderNodeVertexColor')
-    attr.layer_name='COLOR_0'
-    attr.location=(-420,220)
-    nt.links.new(attr.outputs['Color'],shader.inputs['Base Color'])
-    for ob in bpy.context.scene.objects:
-        if ob.type!='MESH' or not any(m==skin for m in ob.data.materials):
-            continue
-        mesh=ob.data
-        mask=mesh.color_attributes.new(name='COLOR_0',type='BYTE_COLOR',domain='POINT')
-        for v in mesh.vertices:
-            x,y,z=v.co
-            knee=exp(-((z-.483)/.044)**2)
-            if ob.name.startswith('Leg'):
-                # Patella, medial calf and shallow shin line.
-                u=(abs(x)-.086)/.048
-                v.co.y-=.005*knee*exp(-(u*1.75)**2)*max(0,-y/.051)
-                v.co.x+=(1 if x>0 else -1)*(-.004*exp(-((z-.337)/.066)**2)
-                        +.002*exp(-((z-.398)/.035)**2))
-                if not girl:
-                    v.co.x+=.033*(x-(.089 if x>0 else -.089))*exp(-((z-.336)/.103)**2)
-            joint=knee+exp(-((z-1.06)/.042)**2)+exp(-((z-.739)/.028)**2)
-            shade=.16*exp(-((z-1.45)/.036)**2)+.042*exp(-((z-.17)/.028)**2)
-            noise=.009*sin(x*212+y*93)*cos(z*223)
-            mask.data[v.index].color=(*[c*(1-shade+noise-k*joint) for k,c in zip((.006,.080,.072),base)],1.)
-        mesh.update()
 
 def skirt():
     wool = material('Wool.Camel','c19f89',.8)
