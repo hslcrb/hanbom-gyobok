@@ -61,13 +61,28 @@ def _upper(s, angle, extra=0.):
     t = abs(angle)
     side = copysign(1., angle)
     heel = min(1., max(0., (50.-s)/35.))
-    opening = min(.92*w, 35.*sqrt(max(0., 1.-((s+9.)/48.)**2)))
+    opening = min(.95*w, 37.4*sqrt(max(0., 1.-((s+2.)/48.)**2)))
     x = opening + (max(w-2.4, 0.)-opening)*sin(t)**.93
     # The heel is padded and upright; progressively round off the toe box.
     z = 19. + spring + (crown-19.-spring) * max(0., cos(t))**(.8-.19*heel)
     # Both ends taper into the cupsole; shorten the toe and heel independently.
     inset = 4.3*max(0., (-s-33.)/32.)**2 - 3.8*max(0., (s-165.)/35.)**2
     return Vector((cx+side*(x+min(1., w/10.)*extra*sin(t)), s+inset, z+extra*cos(t)))
+
+
+def foot_size(girl):
+    """Length in mm at scene scale, including the Jun character's root scale."""
+    return 235 if girl else 265
+
+
+def foot_position(x, s, z, sign, girl):
+    # Both feet and shoes are graded from one 240 mm last. Width and length
+    # grow independently to retain the fit around the ankle and Achilles.
+    theta = radians(5.5)
+    s *= foot_size(girl)/(240.*(1. if girl else 1.055))
+    x *= 1.0 if girl else 1.05
+    return (sign*(94.+x*cos(theta)+s*sin(theta))*.001,
+            (x*sin(theta)-s*cos(theta))*.001, z*.001)
 
 
 class _Shoe:
@@ -112,6 +127,25 @@ class _Shoe:
                          thick*normal*sin(2*pi*j/sides) for j in range(sides)])
         self.patch(mat, rows, loop=True)
 
+    def topstitch(self, mat, points, radius, up):
+        """Sample the seam by arc length so the thread pitch stays even."""
+        distance = [0.]
+        for a, b in zip(points, points[1:]):
+            distance.append(distance[-1]+(b-a).length)
+        count = max(2, round(distance[-1]/3.4))
+        pitch = distance[-1]/count
+        segment = 1
+        for i in range(count):
+            thread = []
+            for t in (.05, .54, .94):
+                d = (i+t)*pitch
+                while d > distance[segment]:
+                    segment += 1
+                lo, hi = distance[segment-1:segment+1]
+                p = points[segment-1].lerp(points[segment], (d-lo)/(hi-lo))
+                thread.append(p)
+            self.cord(mat, thread, radius, sides=3, up=up)
+
     def labeled(self, sign, tongue, black, rim):
         # Retain readable lettering on both shoes, following the label and cupsole.
         # The small paths are defined in the plane of each panel.
@@ -143,12 +177,7 @@ class _Shoe:
         return marked
 
     def create(self, sign, girl):
-        # A natural, slight turn outwards about the ankle.
-        theta = radians(5.5)
-        scale = .968 if girl else 1.
-        verts = [(sign*(94.+scale*(x*cos(theta)+s*sin(theta)))*.001,
-                  scale*(x*sin(theta)-s*cos(theta))*.001, z*.001)
-                 for x, s, z in self.vertices]
+        verts = [foot_position(x, s, z, sign, girl) for x, s, z in self.vertices]
         name = "VL Court · " + ("L" if sign > 0 else "R")
         mesh = bpy.data.meshes.new(name)
         mesh.from_pydata(verts, [], [f[::-1] for f in self.faces] if sign > 0 else self.faces)
@@ -159,6 +188,7 @@ class _Shoe:
         mesh.update()
         obj = bpy.data.objects.new(name, mesh)
         bpy.context.collection.objects.link(obj)
+        obj["foot_length_mm"] = foot_size(girl)
         return obj
 
 
@@ -180,20 +210,27 @@ def shoes(girl: bool):
     perimeter = [(cx+side*w, s, lift) for side in [1, -1]
                  for s, cx, w, _, lift in (_LAST[:-1] if side == 1 else _LAST[:0:-1])]
     def ring(k, height):
-        return [(x*k, 65+(s-65)*k**.55, height+spring) for x, s, spring in perimeter]
+        return [(x*k, 65+(s-65)*k**.55, height+spring*(.45 if k < .9 else 1.))
+                for x, s, spring in perimeter]
     shoe.patch(rubber, [ring(k, h) for k, h in [
         (.935, 1.4), (.978, 1.9), (.996, 3.), (1., 5.), (.99, 23.8),
-        (.988, 24.4), (.969, 25.5), (.947, 26.), (.866, 26.)]], cap=True, loop=True)
+        (.988, 24.4), (.969, 25.5), (.947, 26.), (.942, 24.), (.875, 18.5)]], cap=True, loop=True)
     shoe.patch(rim, [ring(.99, 22.), ring(.996, 22.65), ring(.99, 23.)], loop=True)
 
-    # Shallow chevron lug channels follow the toe spring on the underside.
+    # Raised herringbone tread follows the underside of the rubber cupsole.
     for s in range(-57, 190, 9):
         cx, w, _, spring = _interp(_LAST, s)
-        def lug(z):
-            return [(cx+w*.79*t, s+3*(i%2)+d, z+spring)
-                    for d, direction in [(-3, range(7)), (3, range(6, -1, -1))]
-                    for i in direction for t in [i/3.-1.]]
-        shoe.patch(tread, [lug(0), lug(2.5)], smooth=False, loop=True, cap=True)
+        cols = max(2, int(w/4.7))
+        for i in range(cols):
+            def lug(z):
+                result = []
+                for a, b in [(.05,-.43), (.95,-.43), (.95,.43), (.05,.43)]:
+                    y = s+9*b+3.65*(a if i%2 else 1.-a)
+                    offset, width, _, lift = _interp(_LAST, y)
+                    x = offset+width*1.6*((i+a)/cols-.5)
+                    result.append((x, y, z+lift))
+                return result
+            shoe.patch(tread, [lug(0), lug(2.5)], smooth=False, loop=True, cap=True)
 
     for side in [-1, 1]:
         stations = [row[0] for row in _LAST]
@@ -206,7 +243,7 @@ def shoes(girl: bool):
         shoe.patch(leather, [[heel(t, u, 1.15) for t in _steps(9)]
                              for u in _steps(9)], reverse=side < 0)
         shoe.cord(welt, [heel(t, 1., 1.15) for t in _steps(16)], .68, up=(1, 0, 0))
-        shoe.cord(thread, [heel(t, .91, 1.26) for t in _steps(16)], .32, up=(1, 0, 0))
+        shoe.topstitch(thread, [heel(t, .91, 1.26) for t in _steps(16)], .35, up=(1, 0, 0))
 
         # The three panels wrap the last, meeting the underside of the eyestay.
         for i in range(3):
@@ -234,18 +271,18 @@ def shoes(girl: bool):
                            [0., .17, .32, .48, .57, .67, .75, .82, .89, .93, .96, .99, 1.]],
                    reverse=side < 0)
         shoe.cord(welt, [toe(t, 0., 1.) for t in samples], .76, up=(1, 0, 1))
-        shoe.cord(thread, [toe(t, .065, 1.34) for t in samples], .29, up=(1, 0, 1))
+        shoe.topstitch(thread, [toe(t, .065, 1.34) for t in samples], .35, up=(1, 0, 1))
 
     # Cushioning with an elliptical opening around the ankle.
     def collar(a, outward, rise):
-        s = -9.+46.*sin(a)
+        s = -5.+48.*sin(a)
         cx, w, crown, lift = _interp(_LAST, s)
-        return Vector((cx + (35.+outward)*cos(a), s+outward*sin(a), crown+rise))
+        return Vector((cx + (36.5+outward)*cos(a), s+outward*sin(a), crown+rise))
     collar_angles = [i*2*pi/40 for i in range(40)]
     shoe.patch(textile, [[collar(a, x, z) for a in collar_angles]
                          for x, z in [(6., -11.), (6., -3.), (5., 2.), (3., 4.),
-                                      (0., 5.), (-3., 4.), (-5., 1.), (-6., -5.),
-                                      (-5., -19.), (0., -35.)]], loop=True)
+                                      (0., 5.), (-2., 4.), (-3., 1.), (-3., -5.),
+                                      (-2., -19.), (0., -32.)]], loop=True)
     shoe.cord(welt, [collar(a, 6.25, -5.) for a in collar_angles+[0]], .55)
 
     # Tongue and facing panels.
@@ -253,7 +290,7 @@ def shoes(girl: bool):
         cx, w, crown, _ = _interp(_LAST, s)
         h, = _interp([(23, 109), (30, 106), (39, 101), (51, 94), (72, 84),
                       (90, 76), (110, 68), (125, 63), (147, 59)], s)
-        return Vector((cx+f*(25.-.05*(s-30)), s + 15*max(0., (51.-s)/28.),
+        return Vector((cx+f*(25.-.05*(s-30)), s + 17.4*max(0., (51.-s)/28.),
                        h-4*f*f+lift))
     shoe.patch(textile, [[tongue(s, 2*t-1) for t in _steps(12)]
                          for s in [23., 25., 30., 37., 41., 46., 51., 69.,
@@ -272,7 +309,7 @@ def shoes(girl: bool):
             (0., -3.), (0., -.45), (.035, 0.), (.35, 0.), (.7, 0.), (.97, 0.),
             (1., -.5), (1., -3.5)]] for s in range(38, 145, 5)], reverse=side < 0)
         for u in [.12, .88]:
-            shoe.cord(thread, [facing(side, s, u, .1) for s in range(39, 145, 5)], .29)
+            shoe.topstitch(thread, [facing(side, s, u, .16) for s in range(39, 145, 5)], .34, up=(0, 0, 1))
         shoe.cord(welt, [facing(side, s, 1.) for s in range(39, 145, 5)], .52)
         for i in range(6):
             s = 47.+17.*i
@@ -289,7 +326,7 @@ def shoes(girl: bool):
             (0., -3.), (0., -.45), (.035, 0.), (.35, 0.), (.7, 0.), (.97, 0.),
             (1., -.5), (1., -3.5)]] for t in _steps(9)], reverse=side < 0)
         for u in (.12, .88):
-            shoe.cord(thread, [fore(t, u, .1) for t in _steps(10)], .29)
+            shoe.topstitch(thread, [fore(t, u, .16) for t in _steps(10)], .34, up=(0, 0, 1))
         shoe.cord(welt, [fore(t, 1., 0.) for t in _steps(10)], .52)
 
     # Flat tapes, with a small arch in each pass and alternating over/under.
@@ -303,6 +340,8 @@ def shoes(girl: bool):
                 p = a.lerp(b, t)
                 peak = tongue(p.y, (1.-2*t)*side, 3.9+side*1.55)
                 p.z += (peak.z-p.z) * (1.-abs(2.*t-1.)**5)
+                # Slight sideways tension on the loop before the flat lace turns down.
+                p.y += side*.78*sin(pi*t)*(i%2-.5)
                 path.append(p)
             shoe.cord(laces, path, 4.1, 1.65, sides=8)
 

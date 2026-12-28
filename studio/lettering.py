@@ -1,98 +1,140 @@
-"""Digitise the jacket backs from the supplied diagrams, no raster product art.
-python -m pip install pillow numpy scipy 'fonttools[woff]'
+"""Reconstruct embroidery in the 819 x 2048 product sheet coordinate system.
+Requires Inkscape, numpy, scipy, Pillow and fonttools[woff]. Artwork stays
+vector until the last step. No typefaces need to load in the browser.
 """
-from io import BytesIO
 from math import cos,sin,radians
 from pathlib import Path
-from PIL import Image, ImageDraw, ImageFont
+from subprocess import run
+from xml.etree import ElementTree
+from PIL import Image
 import numpy as np
 from scipy.ndimage import distance_transform_edt
 from fontTools.ttLib import TTFont
+from fontTools.pens.svgPathPen import SVGPathPen
+from fontTools.pens.boundsPen import BoundsPen
+from fontTools.pens.transformPen import TransformPen
 
 base=Path(__file__).resolve().parent
-f=TTFont(base.parent/'node_modules/@fontsource/yellowtail/files/yellowtail-latin-400-normal.woff2')
-script=BytesIO()
-f.flavor=None
-f.save(script)
-script.seek(0)
-brush=ImageFont.truetype(script,120)
-roman=ImageFont.truetype('/usr/share/fonts/truetype/liberation/LiberationSerif-Regular.ttf',100)
-school=Image.open(base/'badge.png').getchannel('A')
-# Slab forms plotted in a 32 x 40 grid. Inner contours follow the fabric cut.
-H='0,0 14,0 14,6 11,6 11,16 21,16 21,6 18,6 18,0 32,0 32,6 29,6 29,34 32,34 32,40 18,40 18,34 21,34 21,24 11,24 11,34 14,34 14,40 0,40 0,34 3,34 3,6 0,6'
-A='0,40 0,34 3,34 11,0 21,0 29,34 32,34 32,40 18,40 18,34 21,34 20,29 12,29 11,34 14,34 14,40|13,23 19,23 16,10'
-N='0,0 11,0 22,22 22,6 19,6 19,0 32,0 32,6 29,6 29,40 21,40 10,18 10,34 13,34 13,40 0,40 0,34 3,34 3,6 0,6'
-B='0,0 24,0 30,5 30,16 26,20 30,24 30,35 24,40 0,40 0,34 3,34 3,6 0,6|11,7 22,7 22,16 11,16|11,24 22,24 22,33 11,33'
-O='1,6 7,0 25,0 31,6 31,34 25,40 7,40 1,34|9,7 23,7 23,33 9,33'
-M='0,0 11,0 16,15 21,0 32,0 32,6 29,6 29,34 32,34 32,40 19,40 19,34 22,34 22,17 16,31 10,17 10,34 13,34 13,40 0,40 0,34 3,34 3,6 0,6'
-def text(label,font):
-    image=Image.new('L',(2200,240))
-    ImageDraw.Draw(image).text((24,10),label,font=font,fill=255)
-    return image.crop(image.getbbox())
+brush=TTFont(base.parent/'node_modules/@fontsource/yellowtail/files/yellowtail-latin-400-normal.woff2')
+roman=TTFont('/usr/share/fonts/truetype/liberation/LiberationSerif-Regular.ttf')
+artwork=base.parent/'public/artwork'
+artwork.mkdir(exist_ok=True)
+paths=''.join(f'<path d="{e.get("d")}"/>' for e in ElementTree.parse(base.parent/'hanbom-emblem.svg').iter('{http://www.w3.org/2000/svg}path'))
 
-def paste(canvas,layer,x,y,w,h,rotation=0):
-    layer=layer.resize((int(w),int(h)),Image.Resampling.LANCZOS)
-    layer=layer.rotate(rotation,resample=Image.Resampling.BICUBIC,expand=True)
-    canvas.paste(255,(int(x-layer.width/2),int(y-layer.height/2)),layer)
+def outlines(text,font):
+    glyphs=font.getGlyphSet()
+    bounds,pen=BoundsPen(glyphs),SVGPathPen(glyphs)
+    x=0
+    for c in text:
+        g=glyphs[font.getBestCmap()[ord(c)]]
+        for target in [pen,bounds]:
+            g.draw(TransformPen(target,(1,0,0,1,x,0)))
+        x+=g.width
+    x0,y0,x1,y1=bounds.bounds
+    return pen.getCommands(),(x0+x1)/2,(y0+y1)/2,x1-x0,y1-y0
 
-def art(council):
-    img=Image.new('L',(1536,1584))
-    draw=ImageDraw.Draw(img)
-    for i,poly in enumerate((H,A,N,B,O,M)):
-        glyph=Image.new('L',(320,400))
-        for k,line in enumerate(poly.split('|')):
-            points=[tuple(int(v)*10 for v in p.split(',')) for p in line.split()]
-            ImageDraw.Draw(glyph).polygon(points,255 if k==0 else 0)
-        a=(i-2.5)*16.7
-        paste(img,glyph,768+790*sin(radians(a)),948-790*cos(radians(a)),190,242,-a)
+def label(text,font,x,y,w,h,angle=0):
+    shape,x0,y0,width,height=outlines(text,font)
+    return (f'<path transform="translate({x:g},{y:g}) rotate({angle:g}) '
+            f'scale({w/width:.8f},{-h/height:.8f}) translate({-x0:g},{-y0:g})" d="{shape}"/>')
+
+def arc(text,upper):
+    # Place the optical centre of each letter along the same baseline circle.
+    widths=[4.4 if c==' ' else outlines(c,roman)[3]*(.0087 if upper==1 else .00765) for c in text]
+    sweep=164 if upper else 110
+    factor=sweep/sum(w+1.06 for w in widths)
+    start=-sweep*.5
+    radius=69.8
+    out=''
+    for c,w in zip(text,widths):
+        delta=factor*(w+1.06)
+        angle=start+delta*.5
+        start+=delta
+        if c!=' ':
+            a=radians(angle)
+            out+=label(c,roman,520+radius*sin(a),1126-upper*radius*cos(a),w,12.9 if upper==1 else 10.7,angle*upper)
+    return out
+
+# Reference detail H, x=107..235 y=1027..1175. Internal notches differ in depth.
+H='M0 0H61V36H52V51H76V36H67V0H128V36H120V111H128V148H67V111H76V91H52V111H61V148H0V111H9V36H0Z'
+glyphs=[H,'M0 148V117H10L36 0H92L118 117H128V148H71V117H81L78 103H50L47 117H57V148Z M56 78H72L64 34Z',
+'M0 0H49L84 74V32H73V0H128V32H119V148H78L44 75V116H55V148H0V116H9V32H0Z',
+'M0 0H102L122 20V61L110 73L122 85V128L102 148H0V116H10V32H0Z M48 32V58H81V32Z M48 90V116H81V90Z',
+'M3 22L25 0H103L125 22V126L103 148H25L3 126Z M46 33H82V115H46Z',
+'M0 0H48L64 49L80 0H128V32H120V116H128V148H73V116H83V67L64 111L45 67V116H55V148H0V116H8V32H0Z']
+# Centred samples on the arch of the black back-detail panel. Separate widths
+# preserve the narrow B and wide M. The red diagram has a lower arch.
+centres=[(396,1030,-46,45),(443,996,-28,44),(493,977,-10,42),
+         (543,978,8,41),(592,996,27,43),(641,1028,45,49)]
+
+def crest(council):
+    img=['<svg xmlns="http://www.w3.org/2000/svg" viewBox="360 940 320 329" fill="white">',
+         '<defs><g id="shield">'+paths+'</g>',
+         '<clipPath id="flower"><rect x="65" y="61" width="314" height="315"/></clipPath></defs>',
+         '<g id="applique" fill-rule="evenodd" stroke="#d4d3d4" stroke-width="5" stroke-linejoin="round">']
+    for char,d,(x,y,a,w) in zip('HANBOM',glyphs,centres):
+        img.append(f'<path id="{char}" transform="translate({x},{y+(0 if council else 7)}) rotate({a}) scale({w/128},.335) translate(-64,-74)" d="{d}"/>')
+    img.append('</g>')
     if council:
-        x,y=768,876
-        for r,b in [(416,6),(400,3),(290,4)]:
-            draw.ellipse((x-r,y-r,x+r,y+r),outline=255,width=b)
-        for label,spacing,direction in [('HANBOM HIGH SCHOOL',10,1),('STUDENT COUNCIL',9.6,-1)]:
-            for j,char in enumerate(label):
-                if char==' ':continue
-                a=(j-(len(label)-1)/2)*spacing
-                glyph=text(char,roman)
-                paste(img,glyph,x+343*sin(radians(a)),y-direction*343*cos(radians(a)),
-                      min(56,glyph.width*.76),66,-a*direction)
-        for s in (-1,1):
-            draw.ellipse((x+s*332-9,y+64,x+s*332+9,y+82),fill=255)
-            # Opposite leaves grow from a common, tapering branch.
-            stem=[(x+s*221*sin(radians(i)),y+221*cos(radians(i))) for i in range(-8,93)]
-            draw.line(stem,fill=255,width=5)
+        img.append('<g id="seal" fill="none" stroke="white">')
+        for r,b in [(86.3,1.3),(83,0.7),(59.6,1.1)]:
+            img.append(f'<circle cx="520" cy="1126" r="{r}" stroke-width="{b}"/>')
+        img+=['</g>',arc('HANBOM HIGH SCHOOL',1),arc('STUDENT COUNCIL',-1)]
+        for side in (1,-1):
+            img.append(f'<g transform="translate(520 1126) scale({side} 1)"><circle cx="66" cy="20" r="1.7"/>')
+            img.append('<path d="M-8 52Q50 46 52 -9Q48 47 -8 54Z"/>')
+            # A tapered rachis and two ranks of curved lanceolate leaves.
             for i in range(10):
-                a=radians(4+i*8.75)
-                cx=x+s*221*sin(a)
-                cy=y+221*cos(a)
-                for tilt in [-1,1]:
-                    angle=a+tilt*.88
-                    dx,dy=s*57*cos(angle),-57*sin(angle)
-                    draw.polygon([(cx,cy),(cx+dx*.46-11*sin(angle),cy+dy*.46-s*11*cos(angle)),
-                        (cx+dx,cy+dy),(cx+dx*.46+11*sin(angle),cy+dy*.46+s*11*cos(angle))],255)
-        flower=school.crop((72,70,443,435))
-        paste(img,flower,x,y-28,348,345)
-        paste(img,text('1980',roman),x,y+172,74,28)
-        paste(img,text('Hanbom High School Student Council',brush),768,1438,1210,92)
+                a=5.4+i*9.1
+                img.append(f'<g transform="rotate({-a}) translate(0 49) scale({1-i*.023})">'
+                           '<path d="M0 0 Q1 -7 12 -10 Q12 -3 0 0Z M0 0 Q5 7 15 4 Q10 -2 0 0Z"/></g>')
+            img.append('</g>')
+        img.append('<g clip-path="url(#flower)" transform="translate(468 1063) scale(.235)"><use href="#shield"/></g>')
+        img.append(label('1980',roman,520,1158,12,5))
+        img.append(label('Hanbom High School Student Council',brush,520,1243,239,14))
     else:
-        paste(img,school,768,884,646,787)
-        paste(img,text('Hanbom High School',brush),768,1428,990,113)
-    mask=np.array(img)
+        img.append('<use href="#shield" transform="translate(450 1054) scale(.314)"/>')
+        img.append(label('Hanbom High School',brush,520,1242,192,20))
+    img.append('</svg>')
+    return '\n'.join(img)
+
+def render(name):
+    svg=artwork/(name+'.svg')
+    svg.write_text(crest(name=='council'))
+    target=base/(name+'.png')
+    run(['inkscape',str(svg),'-w','1536','-o',str(target)],check=True)
+    rgba=np.array(Image.open(target).convert('RGBA'))
+    mask=rgba[:,:,3]
     d=distance_transform_edt(mask>120)
     v,u=np.indices(d.shape)
-    # Satin stitches cross the edges, parallel yarns lie on the face of the appliqué.
     edge=np.exp(-((d-4)/3)**2)
-    angle=np.where(v<462,.48,-.61)
+    angle=np.where(v<495,.48,-.61)
     yarn=np.cos((u*np.cos(angle)+v*np.sin(angle))*2.55)
     height=.35*np.minimum(1,d/12)+.4*edge+.055*yarn
     ny,nx=np.gradient(height)
     norm=np.stack((-nx,ny,np.ones_like(nx)*.48),axis=-1)
     norm/=np.linalg.norm(norm,axis=2,keepdims=True)
     norm[mask<16]=(0,0,1)
-    color=np.uint8(np.clip(245-36*edge+6*yarn,0,255))
-    key='council' if council else 'school'
-    Image.fromarray(np.stack((color,color,color,mask),axis=-1)).save(base/(key+'.png'))
-    Image.fromarray(np.uint8((norm+1)*127.5)).save(base/(key+'-normal.png'))
+    rgb=np.clip(rgba[:,:,:3].astype(float)-8-12*edge[:,:,None]+7*yarn[:,:,None],0,255)
+    rgba[:,:,:3]=rgb
+    rgba[mask==0,:3]=255
+    Image.fromarray(rgba).save(target)
+    Image.fromarray(np.uint8((norm+1)*127.5)).save(base/(name+'-normal.png'))
 
-for council in [False,True]:
-    art(council)
+for name in ['school','council']:
+    render(name)
+
+# Read the very same traced coordinates the Blender mesh uses, without bpy.
+import ast
+module=ast.parse((base/'varsity.py').read_text())
+digits=next(ast.literal_eval(n.value) for n in module.body if isinstance(n,ast.Assign)
+            and isinstance(n.targets[0],ast.Name) and n.targets[0].id=='NUMERALS')
+detail=['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 418">',
+        '<path fill="#68101e" d="M0 0H320V208H0Z"/><path fill="#fafafa" d="M320 0H640V418H0V208H320Z"/>',
+        f'<path transform="translate(96 30)" stroke="#d7d7d7" stroke-width="4" fill="white" d="{H}"/>',
+        f'<g transform="translate(414 22) scale(.30)" fill="#aa1847">{paths}</g>']
+for i,value in enumerate('2425'):
+    d=''.join('M'+'L'.join(f'{x},{y}' for x,y in loop)+'Z' for loop in digits[value])
+    detail.append(f'<path transform="translate({63+(i//2)*320+(i%2)*106} 246) scale(1.44)" stroke="#cbcbcb" stroke-width="3.2" fill="white" fill-rule="evenodd" d="{d}"/>')
+detail.append('</svg>')
+(artwork/'details.svg').write_text('\n'.join(detail))

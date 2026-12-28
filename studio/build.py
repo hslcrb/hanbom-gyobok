@@ -5,7 +5,7 @@ from mathutils import Vector
 
 root = Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(root/'studio'))
-import body, shoes, tops, heads, wind, finish
+import body, shoes, tops, heads, wind, finish, socks, varsity, textiles
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene=bpy.context.scene
@@ -14,8 +14,24 @@ scene.frame_end=wind.LENGTH
 out=root/'public/models'
 out.mkdir(parents=True,exist_ok=True)
 (out/'wind.json').write_text(json.dumps(wind.tracks,separators=(',',':')))
-styles=['blazer','vest','cardigan','grey','poloWhite','poloNavy','track','tee']
+styles=['blazer','vest','cardigan','grey','poloWhite','poloNavy','track','tee','school','council']
 groups={}
+
+def lettering(items):
+    for ob in items:
+        for m in ob.data.materials:
+            if not m.name.startswith('Badge.Back.'):
+                continue
+            nt=m.node_tree
+            normal=nt.nodes.new('ShaderNodeNormalMap')
+            normal.location=(-370,-320)
+            tex=nt.nodes.new('ShaderNodeTexImage')
+            tex.location=(-720,-320)
+            tex.image=bpy.data.images.load(str(root/'studio'/(m.name.split('.')[-1]+'-normal.png')))
+            tex.image.colorspace_settings.name='Non-Color'
+            tex.image.pack()
+            nt.links.new(tex.outputs['Color'],normal.inputs['Color'])
+            nt.links.new(normal.outputs['Normal'],nt.nodes['Principled BSDF'].inputs['Normal'])
 
 def part(name, build, *args):
     old = set(scene.objects)
@@ -26,7 +42,9 @@ def part(name, build, *args):
     if name.startswith(('Yun','Jun')) and not name.endswith('court'):
         finish.fit(items,name.startswith('Yun'))
     if not name.endswith(('head','body')):
-        finish.shade(items)
+        finish.shade([o for o in items if not o.name.startswith('Year')])
+    textiles.apply(items)
+    lettering(items)
     for obj in items:
         if obj.name.startswith('Flow'):
             wind.bind(obj,'hair')
@@ -37,6 +55,8 @@ def part(name, build, *args):
     bpy.ops.object.select_all(action='DESELECT')
     for ob in items:
         ob.select_set(True)
+        if ob.name.startswith('Year24'):
+            ob.scale=(0,0,0)
     scene.frame_set(1)
     for ob in items:
         if ob.data.shape_keys:
@@ -51,6 +71,9 @@ def part(name, build, *args):
     bpy.ops.export_scene.gltf(filepath=str(out/(name+'.glb')), use_selection=True,
              export_format='GLB',export_extras=True,export_vertex_color="ACTIVE",export_animations=False,export_morph_normal=False,
              export_yup=True, export_cameras=False, export_lights=False)
+    for ob in items:
+        if ob.name.startswith('Year24'):
+            ob.scale=(1,1,1)
     print('Saved', name, len(items),'objects')
 
 part('skirt',body.skirt)
@@ -58,10 +81,11 @@ for lower in ['trousers','shorts','joggers']:
     part(lower,body.pants,lower)
 for girl,code in [(True,'Yun'),(False,'Jun')]:
     part(code+'-body',body.body,girl)
+    part(code+'-socks',socks.socks,girl)
     part(code+'-court',shoes.shoes,girl)
     part(code+'-head',heads.head,girl)
     for style in styles:
-        part(code+'-'+style,tops.top,girl,style)
+        part(code+'-'+style,varsity.jacket if style in ('school','council') else tops.top,girl,style)
 
 def collection(parent,name):
     col=bpy.data.collections.new(name)
@@ -76,7 +100,7 @@ for code,dx,scale in [('Yun',-.31,1.),('Jun',.31,1.055)]:
     ctrl.location.x=dx
     ctrl.rotation_euler.z=-dx*.3
     ctrl.scale=(scale,)*3
-    for name in ['head','body','court',*styles,'skirt' if code=='Yun' else 'trousers','shorts','joggers']:
+    for name in ['head','body','socks','court',*styles,'skirt' if code=='Yun' else 'trousers','shorts','joggers']:
         col=collection(folder,code+' / '+name)
         col.hide_viewport=col.hide_render=name in [*styles[1:],'shorts','joggers']
         for ob in groups.get(code+'-'+name,groups.get(name)):
@@ -86,44 +110,14 @@ for code,dx,scale in [('Yun',-.31,1.),('Jun',.31,1.055)]:
                 scene.collection.objects.unlink(ob)
             col.objects.link(ob)
             ob.parent=ctrl
+            if ob.name.startswith('Year24'):
+                ob.hide_viewport=ob.hide_render=True
 
-# Add small scale material relief for Cycles without baking a lighting direction into the GLB.
 for mat in bpy.data.materials:
-    fabric=mat.name.split('.')[0]
     if mat.use_nodes:
         shader=mat.node_tree.nodes.get('Principled BSDF')
         if shader:
             shader.inputs['Sheen Tint'].default_value=(1.,1.,1.,1.)
-    if not mat.use_nodes or fabric not in ['Wool','Knit','Nylon','Jersey','Cotton','Silk'] and not mat.name.startswith('Court'):
-        continue
-    nt=mat.node_tree
-    coord=nt.nodes.new('ShaderNodeTexCoord')
-    coord.location=(-920,-280)
-    tex=nt.nodes.new('ShaderNodeTexNoise')
-    tex.inputs['Scale'].default_value=720 if fabric=='Knit' else 1550
-    tex.location=(-710,-280)
-    nt.links.new(coord.outputs['Object'],tex.inputs['Vector'])
-    bump=nt.nodes.new('ShaderNodeBump')
-    bump.location=(-430,-230)
-    bump.inputs['Strength'].default_value=.32
-    bump.inputs['Distance'].default_value=.00046 if fabric=='Knit' else .00017
-    if fabric=='Knit':
-        ribs=nt.nodes.new('ShaderNodeTexWave')
-        ribs.wave_type='BANDS'
-        ribs.bands_direction='X'
-        ribs.inputs['Scale'].default_value=173
-        ribs.inputs['Distortion'].default_value=.24
-        ribs.location=(-710,-630)
-        nt.links.new(coord.outputs['Object'],ribs.inputs['Vector'])
-        yarn=nt.nodes.new('ShaderNodeMath')
-        yarn.operation='MULTIPLY'
-        yarn.location=(-470,-630)
-        nt.links.new(tex.outputs['Fac'],yarn.inputs[0])
-        nt.links.new(ribs.outputs['Fac'],yarn.inputs[1])
-        nt.links.new(yarn.outputs[0],bump.inputs['Height'])
-    else:
-        nt.links.new(tex.outputs['Fac'],bump.inputs['Height'])
-    nt.links.new(bump.outputs['Normal'],nt.nodes['Principled BSDF'].inputs['Normal'])
 
 def aim(obj,location,target):
     obj.location=location

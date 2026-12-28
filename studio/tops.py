@@ -84,7 +84,7 @@ class Piece:
         for j in range(v+1):
             for i in range(width):
                 self.verts.append(space(fn(i/u, j/v)))
-                if mat == CREST:
+                if mat == CREST or mat.startswith('Badge.Back.'):
                     self.uvs.append((i/u, j/v))
         for j in range(v):
             for i in range(u):

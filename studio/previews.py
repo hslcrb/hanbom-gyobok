@@ -26,12 +26,12 @@ shoot('Jun',.31,1.535*1.055,.36*1.055,240)
 bpy.data.collections['Jun'].hide_render=True
 for col in bpy.data.collections['Yun'].children:
     col.hide_render=True
-for style in ['blazer','vest','cardigan','grey','poloWhite','poloNavy','track','tee','court']:
+for style in ['blazer','vest','cardigan','grey','poloWhite','poloNavy','track','tee','school','council','court']:
     col=bpy.data.collections['Yun / '+style]
     col.hide_render=False
     if style=='court':
         shoot(style,-.31,.056,.43,320,5)
     else:
         short=style in ['poloWhite','poloNavy','tee']
-        shoot(style,-.31,1.18 if short else 1.12,.61 if short else .637,300,-.85)
+        shoot(style,-.31,1.18 if short else 1.12,.61 if short else .67,320,-.85)
     col.hide_render=True

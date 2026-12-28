@@ -35,13 +35,20 @@ for image in bpy.data.images:
     if image.source=='FILE':
         assert image.packed_file
 files=list(directory.glob('*.glb'))
-assert len(files)==26
+assert len(files)==33
 for path in files:
     data=path.read_bytes()
     magic,version,size,length,typ=struct.unpack_from('<4sIII4s',data)
     assert magic==b'glTF' and version==2 and size==len(data) and typ==b'JSON'
     doc=json.loads(data[20:20+length])
     assert doc['meshes'] and not any('uri' in i for i in doc.get('images',[]))
+    if path.stem.endswith(('-council','-school')):
+        years={n['name'][:6]:n for n in doc['nodes'] if n['name'].startswith('Year')}
+        assert set(years)=={'Year24','Year25'}
+        assert years['Year24'].get('scale')==[0,0,0]
+        assert any(m.get('normalTexture') and m['name'].startswith('Badge.Back') for m in doc['materials'])
+    if path.stem=='loom':
+        assert doc.get('animations')
     for node in doc['nodes']:
         track=node.get('extras',{}).get('wind')
         if track:
