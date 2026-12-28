@@ -6,9 +6,9 @@
   <meta name="theme-color" content="#f6f6f8">
   <title>한봄고등학교 · 3D 교복실</title>
   <link rel="icon" href="./assets/hanbom-emblem-C5gwV5-A.svg">
-  <script type="module" crossorigin src="./assets/index-Cao9jr8g.js"></script>
+  <script type="module" crossorigin src="./assets/index-i65jhtEE.js"></script>
   <link rel="modulepreload" crossorigin href="./assets/files-BKRKzLvE.js">
-  <link rel="stylesheet" crossorigin href="./assets/index-dXi43dYl.css">
+  <link rel="stylesheet" crossorigin href="./assets/index-wpA-0iJ8.css">
 </head>
 <body>
 <header>
@@ -22,11 +22,21 @@
   <div id="viewport" aria-label="교복 3D 모델" tabindex="0">
     <img src="./previews/pair.webp" id="poster" alt="한봄고등학교 동복을 입은 두 가상 학생">
   </div>
+  <div id="views" role="group" aria-label="보기 방식">
+    <button data-view="wear">착용</button>
+    <button data-view="front">앞면</button>
+    <button data-view="back">뒷면</button>
+    <button data-view="loom">실 구조</button>
+  </div>
   <section id="intro" aria-live="polite">
     <div class="edition"><i></i><span id="season"></span></div>
     <h1></h1>
     <p id="description"></p>
     <div id="palette"></div>
+    <div id="patches" hidden>
+      <button id="art">자수 도안</button>
+      <button id="year" title="왼팔의 연도 바꾸기">소매 25</button>
+    </div>
   </section>
   <section id="settings" aria-label="모델 설정">
     <h2>모델 선택</h2>
