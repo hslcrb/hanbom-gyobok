@@ -18,4 +18,4 @@ tree=$(git write-tree)
 git ls-tree --name-only "$tree"
 git cat-file -e "$tree:index.html"
 commit=$(git commit-tree "$tree" "${parents[@]}" -m "Publish Hanbom site from $(git rev-parse --short HEAD)")
-git push origin "$commit:refs/heads/gh-pages"
+git -c http.postBuffer=134217728 push origin "$commit:refs/heads/gh-pages"

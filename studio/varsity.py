@@ -9,6 +9,7 @@ from pathlib import Path
 import bpy
 from mathutils import Vector
 from mathutils.geometry import tessellate_polygon
+from stitches import edge_stitches
 from tops import Uniform, CREST, TAU, FABRICS, material, lerp, section, space
 
 FABRICS.update({
@@ -282,7 +283,9 @@ class Letterman(Uniform):
         def point(u,v):
             x,z = (.5-u)*305,973+314*v
             return x,z,self.depth(x,z,True)-4
-        self.piece('embroidered back').patch(name,point,36,36)
+        panel=self.piece('embroidered back')
+        panel.patch(name,point,36,36)
+        edge_stitches(self,panel)
 
 
 def jacket(girl,style):

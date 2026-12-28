@@ -212,7 +212,8 @@ class Uniform:
             x = sin(t)*w
             return x,z,self.depth(x,z,cos(t)<0)
         body.patch(self.fabric, lambda u,v:point(TAU*u,zs[round(v*(len(zs)-1))]), 48,len(zs)-1,True)
-        body.seam(self.seam, lambda v:point(pi,lerp(self.hem,1398,v)),.74,22)
+        if self.style not in ('school','council'):
+            body.seam(self.seam, lambda v:point(pi,lerp(self.hem,1398,v)),.74,22)
         band = self.style in ('vest','cardigan','track','grey')
         hem = 33 if band else 7
         def welt(u,v):

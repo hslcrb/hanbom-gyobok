@@ -42,8 +42,8 @@ def part(name, build, *args):
     if name.startswith(('Yun','Jun')) and not name.endswith('court'):
         finish.fit(items,name.startswith('Yun'))
     if not name.endswith(('head','body')):
-        finish.shade([o for o in items if not o.name.startswith('Year')])
-    textiles.apply(items)
+        finish.shade([o for o in items if not o.name.startswith('Year') and 'embroidered' not in o.name and 'satin stitched' not in o.name])
+    textiles.apply([o for o in items if 'satin stitched' not in o.name])
     lettering(items)
     for obj in items:
         if obj.name.startswith('Flow'):

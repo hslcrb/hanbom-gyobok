@@ -11,19 +11,27 @@ async function piece(name) {
   if (!cache.has(name)) {
     const model = loader
       .loadAsync(asset('/models/' + name + '.glb'))
-      .then(({ scene }) => {
+      .then(({ scene, animations }) => {
+        scene.animations = animations
         scene.traverse((o) => {
           if (!o.isMesh) return
           if (o.morphTargetInfluences)
             o.userData.wind ??= o.parent.userData.wind
           const m = o.material
           if (m.name.startsWith('Badge')) {
-            m.alphaTest = 0.32
-            m.transparent = false
+            m.alphaTest = 0.018
+            m.transparent = true
+            m.depthWrite = false
+            m.forceSinglePass = true
           }
           if (m.name.startsWith('Metal')) m.metalness = 0.32
           if (m.sheen) m.sheen = 0.7
-          if (m.vertexColors && name.endsWith('head'))
+          if (m.normalMap) m.normalMap.anisotropy = 4
+          if (
+            m.vertexColors &&
+            name.endsWith('head') &&
+            !/Cornea|Lips/.test(m.name)
+          )
             m.roughness = Math.max(0.48, m.roughness)
         })
         return scene
@@ -66,7 +74,7 @@ function floor() {
 export async function studio(el, state, notice, stop) {
   const wind = await fetch(asset('/models/wind.json')).then((r) => r.json())
   const renderer = new T.WebGLRenderer({ antialias: true, alpha: true })
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
+  renderer.setPixelRatio(Math.min(Math.max(1.3, devicePixelRatio), 2))
   el.append(renderer.domElement)
   const scene = new T.Scene()
   const camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 20)
@@ -95,30 +103,40 @@ export async function studio(el, state, notice, stop) {
     last = 0,
     time = 0,
     force = Number(state.wind)
-  let court = false,
+  let mode = 'wear',
+    mixer,
+    court = false,
     w,
     h
   function frame() {
-    const half = clamp(1 / amount, 0.19, 1.25)
+    const half = clamp(1 / amount, 0.06, 1.25)
     size = court
       ? Math.max(0.46, (0.52 * h) / w) * half
       : Math.max(group.children.length === 1 ? 1.92 : 1.96, (1.36 * h) / w) *
         half
+    if (mode === 'loom') size = Math.max(1.34, (1.37 * h) / w) * half
+    if (['front', 'back', 'sleeve'].includes(mode))
+      size = Math.max(0.78, (0.72 * h) / w) * half
     const sw = (size * w) / h
     camera.left = -sw / 2
     camera.right = sw / 2
     camera.top = size / 2
     camera.bottom = -size / 2
     const cx = clamp(panX, -0.75, 0.75)
-    const cy = court
-      ? 0.05 + panY
-      : clamp(
-          (group.children.length === 1 && group.children[0].name === 'Yun'
-            ? 0.83
-            : 0.88) + panY,
-          0.05,
-          1.7,
-        )
+    const cy =
+      mode === 'loom'
+        ? panY
+        : mode === 'wear' || court
+          ? court
+            ? 0.05 + panY
+            : clamp(
+                (group.children.length === 1 && group.children[0].name === 'Yun'
+                  ? 0.83
+                  : 0.88) + panY,
+                0.05,
+                1.7,
+              )
+          : 1.11 + panY
     camera.position.set(cx, cy + 5 * Math.sin(pitch), 5 * Math.cos(pitch))
     camera.lookAt(cx, cy, 0)
     camera.updateProjectionMatrix()
@@ -133,7 +151,7 @@ export async function studio(el, state, notice, stop) {
     frame()
   }).observe(el)
 
-  async function dress(files) {
+  async function dress(files, nextMode, year) {
     const token = ++request
     const timer = setTimeout(() => {
       if (request === token) notice('모델 불러오는 중…')
@@ -147,20 +165,33 @@ export async function studio(el, state, notice, stop) {
           root.add(...parts)
           if (id === 'court') {
             parts[0].position.z = -0.063
-          } else root.add(shade.clone())
+          } else if (nextMode === 'wear') root.add(shade.clone())
+          for (const part of parts)
+            part.traverse((o) => {
+              if (/^Year(24|25)/.test(o.name)) {
+                o.scale.setScalar(1)
+                o.visible = o.name.startsWith('Year' + year)
+              }
+            })
           root.position.x =
             Object.keys(files).length === 1 ? 0 : id === 'Yun' ? -0.335 : 0.335
-          root.scale.setScalar(id === 'Yun' ? 1 : 1.055)
+          root.scale.setScalar(id === 'loom' ? 100 : id === 'Jun' ? 1.055 : 1)
           return root
         }),
       )
       if (token !== request) return
-      const next = people[0].name === 'court'
-      if (next !== court) {
-        court = next
-        yaw = court ? -0.98 : 0
-        pitch = court ? 0.36 : 0.068
+      const changed = mode !== nextMode
+      mode = nextMode
+      court = mode === 'court'
+      mixer = null
+      if (mode === 'loom') {
+        const swatch = people[0].children[0]
+        mixer = new T.AnimationMixer(swatch)
+        mixer.clipAction(swatch.animations[0]).play()
       }
+      if (changed || mode !== 'wear') reset()
+      el.dataset.mode = mode
+      el.dataset.loaded = Object.values(files).flat().join(' ')
       group.clear().add(...people)
       meshes = []
       group.traverse((o) => {
@@ -201,6 +232,7 @@ export async function studio(el, state, notice, stop) {
     const dt = Math.min(0.1, (now - last) / 1000)
     last = now
     if (state.spin) yaw += dt * 0.48
+    if (state.wind) mixer?.update(dt)
     if (state.wind || force > 0.001) time += dt
     if (!dirty && !state.spin && (court || (!state.wind && force === 0))) return
     force = T.MathUtils.damp(force, Number(state.wind), 7, dt)
@@ -210,7 +242,7 @@ export async function studio(el, state, notice, stop) {
   requestAnimationFrame(animate)
   function zoom(factor, x = 0.5, y = 0.5) {
     const prev = amount
-    amount = clamp(amount * factor, 0.8, 5)
+    amount = clamp(amount * factor, 0.8, 16)
     const diff = size * (1 - prev / amount)
     panX += ((x - 0.5) * diff * w) / h
     panY += (0.5 - y) * diff
@@ -225,8 +257,15 @@ export async function studio(el, state, notice, stop) {
   function reset() {
     stop()
     panX = panY = 0
-    yaw = court ? -0.98 : 0
-    pitch = court ? 0.36 : 0.068
+    yaw =
+      {
+        court: -0.98,
+        front: 0,
+        back: Math.PI,
+        sleeve: -Math.PI * 0.5,
+        loom: -0.22,
+      }[mode] ?? 0
+    pitch = court ? 0.36 : mode === 'wear' ? 0.068 : 0
     amount = 1
     frame()
   }
@@ -276,7 +315,8 @@ export async function studio(el, state, notice, stop) {
       panY = clamp(panY + (dy * size) / h / (dist ? 2 : 1), -0.82, 0.82)
     } else {
       yaw += dx * 0.009
-      if (court) pitch = clamp(pitch + dy * 0.009, -1.56, 1.56)
+      if (mode !== 'wear' && amount <= 1.05)
+        pitch = clamp(pitch + dy * 0.009, -1.56, 1.56)
       else if (amount > 1.05) panY = clamp(panY + (dy * size) / h, -0.82, 0.82)
       else pitch = clamp(pitch + 0.004 * dy, 0, 0.45)
     }

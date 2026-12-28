@@ -9,7 +9,7 @@ const mimes = {
   '.webp': 'image/webp',
   '.glb': 'model/gltf-binary',
 }
-for (const folder of ['previews', 'models']) {
+for (const folder of ['previews', 'models', 'artwork']) {
   for (const name of readdirSync('public/' + folder)) {
     const file = '/' + folder + '/' + name
     files[file] = [

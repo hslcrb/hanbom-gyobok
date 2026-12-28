@@ -739,3 +739,171 @@ body.focused #hint {
     height: 31px;
   }
 }
+#views,
+#patches:not([hidden]) {
+  display: flex;
+  align-items: center;
+  pointer-events: auto;
+  gap: 4px;
+  font-size: 13px;
+}
+#views {
+  position: absolute;
+  left: calc(50% - var(--panel) / 2 + 9vw);
+  transform: translateX(-50%);
+  top: 17px;
+  padding: 5px;
+  background: #ffffffcd;
+  border: 1px solid #18151d0d;
+  box-shadow: 0 4px 19px #21213508;
+  border-radius: 28px;
+  white-space: nowrap;
+}
+#views button,
+#patches button {
+  padding: 8px 16px;
+  font-weight: 600;
+  border-radius: 20px;
+}
+#views button[aria-pressed='true'] {
+  background: #282833;
+  color: white;
+}
+#patches {
+  margin-top: 20px;
+}
+#patches button {
+  background: white;
+  border: 1px solid #0001;
+}
+#patches button:hover {
+  border-color: var(--wine);
+}
+#content .sheet {
+  display: block;
+  width: 100%;
+  border-radius: 12px;
+  padding: 8%;
+  background: #f6f6f7;
+}
+#content a + .sheet {
+  margin-top: 1.2rem;
+  padding: 0;
+}
+body.focused #views {
+  display: none;
+}
+.people button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+@media (min-width: 851px) and (min-height: 521px) {
+  #clothes button {
+    height: min(13vh, calc((100dvh - 238px) / 5), 145px);
+  }
+  #viewport {
+    top: 61px;
+  }
+  #intro.long h1 {
+    font-size: clamp(27px, 2.75vw, 44px);
+  }
+  #description {
+    white-space: nowrap;
+  }
+  #intro {
+    top: 10%;
+  }
+  @media (max-height: 730px) {
+    #intro {
+      top: 4%;
+    }
+    #settings {
+      bottom: 5%;
+    }
+    #intro h1 {
+      margin: 9px 0 12px;
+    }
+    #palette,
+    #patches {
+      margin-top: 12px;
+    }
+    #views {
+      top: 7px;
+    }
+    #clothes button {
+      height: calc((100dvh - 195px) / 5);
+      gap: 0;
+    }
+  }
+  @media (max-height: 605px) {
+    #description {
+      display: none;
+    }
+    #clothes img {
+      height: 60%;
+    }
+  }
+}
+@media (max-width: 850px), (max-height: 520px) {
+  #views {
+    top: 57px;
+    left: auto;
+    right: var(--side);
+    transform: none;
+    font-size: 11px;
+    padding: 3px;
+    gap: 1px;
+  }
+  #views button,
+  #patches button {
+    font-size: 11px;
+    padding: 7px 9px;
+  }
+  #patches {
+    margin-top: 14px;
+  }
+  #viewport {
+    top: 94px;
+  }
+  #intro.long h1 {
+    font-size: 18px;
+    line-height: 28px;
+  }
+  @media (max-width: 399px) {
+    :root {
+      --side: 10px;
+    }
+    #views button,
+    #patches button {
+      padding: 7px;
+    }
+  }
+  @media (max-width: 345px) {
+    #views button,
+    #patches button {
+      padding: 6px 4px;
+    }
+    #intro.long h1 {
+      font-size: 15px;
+    }
+  }
+}
+@media (max-height: 520px) {
+  #viewport {
+    top: 0;
+  }
+  #camera {
+    top: auto;
+    bottom: calc(var(--tray) + 7px);
+  }
+  .tools {
+    flex-direction: row;
+  }
+  #views {
+    flex-direction: column;
+  }
+  #patches:not([hidden]) {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}

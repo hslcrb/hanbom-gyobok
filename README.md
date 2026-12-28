@@ -4,6 +4,12 @@ Blender 4.3.2와 Three.js로 만든 비공식 교복 연구 모델. [개발기](
 
 ![교복실 전신 렌더](public/previews/pair.webp)
 
+## [GitHub Pages에서 열기](https://hslcrb.github.io/hanbom-gyobok/)
+
+[학잠 등판](https://hslcrb.github.io/hanbom-gyobok/?outfit=school&view=back) · [학생자치회 등판](https://hslcrb.github.io/hanbom-gyobok/?outfit=council&view=back) · [실 구조](https://hslcrb.github.io/hanbom-gyobok/?view=loom)
+
+앞면과 뒷면을 선택하면 상의만 볼 수 있다. 두 과잠의 자수 도안에서 SVG를 받거나 소매 버튼으로 24와 25를 변경한다. GLB에는 두 연도가 모두 들어 있으며 기본값은 25이다. Blender 아웃라이너에서는 Year25를 끄고 Year24를 켠다.
+
 ## 실행
 
 Node.js 22.12 이상 또는 24에서 `npm ci` 후 `npm run dev`를 실행한다. 배포용 빌드는 `npm run build`, 로컬 확인은 `npm run preview`를 사용한다. 생성된 모델이 저장소에 있어 웹 빌드에는 Blender가 필요 없다.
@@ -21,11 +27,17 @@ Node.js 22.12 이상 또는 24에서 `npm ci` 후 `npm run dev`를 실행한다.
 모델 제작 코드는 `studio/`에 있다. 원본을 직접 편집한 경우 재생성 전에 백업한다.
 
 1. 학교 마크를 수정한 경우 `inkscape hanbom-emblem.svg -w 512 -o studio/badge.png`로 갱신한다.
-2. `npm run models`는 Blender 원본과 GLB 26개, 바람 데이터 파일을 덮어쓴다.
+2. `npm run models`는 Blender 원본과 GLB 32개, 바람 데이터 파일을 덮어쓴다.
 3. `npm test`로 저장된 장면, 메시와 셰이프 키 변형, GLB 구조를 검사한다.
 4. `npm run previews`로 뷰어 썸네일을 다시 렌더링한다.
 
-## Cloudflare Workers Builds
+원단 시편은 `npm run loom`으로 별도 생성한다. 총 33개 GLB를 검사하므로 시편도 존재해야 한다. 자수를 수정할 때는 `npm ci` 후 Inkscape와 Liberation Serif가 있는 환경에서 `python -m pip install pillow numpy scipy "fonttools[woff]"`, `python studio/lettering.py`를 모델 재생성보다 먼저 실행한다. 수치와 원단 물성은 제품도를 참고한 근사값이다.
+
+## GitHub Pages 게시
+
+main에 원본을 커밋하고 푸시한 뒤 `npm run pages`를 실행한다. 빌드된 파일만 gh-pages 브랜치 루트에 게시한다. 별도 Actions 워크플로가 없다.
+
+## Cloudflare Workers Builds (기존 설정)
 
 Cloudflare에서 rhee.life 존을 관리하는 계정으로 [Workers & Pages](https://dash.cloudflare.com/?to=/:account/workers-and-pages)를 연다. [Workers Builds의 Git 연결 절차](https://developers.cloudflare.com/workers/ci-cd/builds/git-integration/)에 따라 기존 GitHub 저장소 `hslcrb/hanbom-gyobok`의 `main` 브랜치를 연결한다. GitHub Actions 워크플로는 사용하지 않는다.
 

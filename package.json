@@ -12,7 +12,8 @@
     "previews": "blender -b Hanbom.blend -t 3 --python-exit-code 1 -P studio/previews.py",
     "test": "blender -b Hanbom.blend -t 2 --python-exit-code 1 -P studio/validate.py",
     "offline": "node studio/offline.mjs",
-    "pages": "bash studio/pages.sh"
+    "pages": "bash studio/pages.sh",
+    "loom": "blender -b -t 2 --factory-startup --python-exit-code 1 -P studio/loom.py"
   },
   "dependencies": {
     "@fontsource-variable/manrope": "^6.0.0",

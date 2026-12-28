@@ -21,6 +21,7 @@ import {
   BookOpenText,
 } from 'lucide'
 import journal from '../DEVLOG.md?raw'
+import loomBlend from '../Loom.blend?url'
 import blend from '../Hanbom.blend?url'
 
 const $ = (sel) => document.querySelector(sel)
@@ -46,6 +47,20 @@ const icons = () =>
     },
   })
 const closet = [
+  [
+    'school',
+    '크림슨 학잠',
+    'School Jacket',
+    '전교생이 입는 크림슨 학잠이에요.|등판에는 방패형 교표를 수놓았어요.',
+    '68101e f6f5f4 b01846 d4d3d4',
+  ],
+  [
+    'council',
+    '학생자치회 과잠',
+    'Student Council',
+    '학생자치회 전용 블랙 과잠이에요.|등판에 월계수와 원형 문장이 있어요.',
+    '111115 f6f5f4 b01846 d4d3d4',
+  ],
   [
     'blazer',
     '동복 재킷',
@@ -104,15 +119,30 @@ const closet = [
   ],
 ]
 let footwear = false,
-  index = 0,
+  mode = 'wear',
+  year = '25',
+  index = 1,
   person = 'both',
   view
+const query = new URLSearchParams(location.search)
+const outfit = closet.findIndex(([code]) => code === query.get('outfit'))
+if (outfit !== -1) index = outfit
+if (
+  ['front', 'back', 'wear', 'loom', 'sleeve', 'court'].includes(
+    query.get('view'),
+  )
+) {
+  mode = query.get('view')
+  footwear = mode === 'court'
+}
+if (query.get('year') === '24') year = '24'
 const state = {
   spin: false,
   wind: !matchMedia('(prefers-reduced-motion: reduce)').matches,
 }
 const lower = (id) =>
-  ['joggers', 'shorts'][index - 6] || (id === 'Yun' ? 'skirt' : 'trousers')
+  ({ track: 'joggers', tee: 'shorts' })[closet[index][0]] ||
+  (id === 'Yun' ? 'skirt' : 'trousers')
 const files = () =>
   Object.fromEntries(
     ['Yun', 'Jun']
@@ -125,6 +155,7 @@ const files = () =>
           id + '-' + closet[index][0],
           lower(id),
           id + '-court',
+          id + '-socks',
         ],
       ]),
   )
@@ -140,13 +171,51 @@ for (const [i, [code, label]] of closet.entries()) {
     '</span><i data-lucide="check"></i>'
   item.onclick = () => {
     index = i
-    selectMode(false)
+    if (footwear || mode === 'loom' || (mode === 'sleeve' && index > 1))
+      selectMode(false)
     update()
   }
   $('#clothes').append(item)
 }
+function setMode(value) {
+  footwear = value === 'court'
+  mode = value
+  view?.reset()
+  update()
+}
+$$('#views button').forEach((b) => (b.onclick = () => setMode(b.dataset.view)))
+$('#year').onclick = () => {
+  year = year === '25' ? '24' : '25'
+  setMode('sleeve')
+}
+$('#art').onclick = () => {
+  const code = closet[index][0]
+  show(closet[index][1] + ' · 자수 도안')
+  const img = document.createElement('img')
+  img.className = 'sheet'
+  img.src = asset('/artwork/' + code + '.svg')
+  img.alt =
+    code === 'school' ? 'HANBOM과 방패형 교표' : 'HANBOM과 학생자치회 원형 문장'
+  img.style.background = code === 'school' ? '#68101e' : '#111115'
+  const download = document.createElement('a')
+  download.href = img.src
+  download.download = code + '.svg'
+  download.textContent = '등판 SVG 저장'
+  $('#content').append(img, download)
+  const detail = document.createElement('img')
+  detail.src = asset('/artwork/details.svg')
+  detail.className = 'sheet'
+  detail.alt = '왼쪽 가슴 H와 양 소매의 숫자 및 학교 교표'
+  $('#content').append(detail)
+  const other = download.cloneNode()
+  other.href = detail.src
+  other.download = 'details.svg'
+  other.textContent = '앞면과 소매 SVG 저장'
+  $('#content').append(other)
+}
 function selectMode(on) {
-  if (footwear === on) return
+  mode = on ? 'court' : 'wear'
+
   footwear = on
   view?.reset()
 }
@@ -155,21 +224,40 @@ $('#shoes').onclick = () => {
   update()
 }
 function update() {
-  const [, name, season, description, colors] = footwear
-    ? [
-        'court',
-        '스니커즈',
-        'VL Court Base · ID3711',
-        '화이트 갑피와 블랙 세 줄 장식,|검 브라운 밑창을 돌려서 살펴보세요.',
-        'f3f3f7 ccc6ba 19191e 654d41',
-      ]
-    : closet[index]
+  const [, name, season, description, colors] =
+    mode === 'loom'
+      ? [
+          'loom',
+          '능직 조직',
+          'Twill · 2 / 2',
+          '가로와 세로로 실 18가닥씩 엮은|1cm 직물의 움직임을 살펴보세요.',
+          '68101e 941f38',
+        ]
+      : footwear
+        ? [
+            'court',
+            '스니커즈',
+            'VL Court Base · ID3711',
+            '화이트 갑피와 블랙 세 줄 장식,|검 브라운 밑창을 돌려서 살펴보세요.',
+            'f3f3f7 ccc6ba 19191e 654d41',
+          ]
+        : closet[index]
   $('#shoes').setAttribute('aria-pressed', footwear)
   $('#shoes').title = footwear ? '전신으로 돌아가기' : '스니커즈만 보기'
   $('#shoes').setAttribute('aria-label', $('#shoes').title)
   $('#wind').disabled = footwear
+  $('#patches').hidden = index > 1 || footwear || mode === 'loom'
+  $('#year').textContent = '소매 ' + year
+  $('#intro').classList.toggle('long', name.length > 6)
+  $$('#views button').forEach((b) =>
+    b.setAttribute('aria-pressed', b.dataset.view === mode),
+  )
+  $$('.people button').forEach((b) => (b.disabled = mode === 'loom'))
+
   $('h1').textContent = name
-  $('#season').textContent = season
+  $('#season').textContent = footwear
+    ? 'ID3711 · ' + (person === 'Yun' ? '윤 235 mm' : '준 265 mm')
+    : season
   $('#description').innerText = description.replace('|', '\n')
   $('#palette').innerHTML = colors
     .split(' ')
@@ -179,16 +267,28 @@ function update() {
     )
     .join('')
   $$('#clothes button').forEach((b, i) =>
-    b.setAttribute('aria-pressed', !footwear && i === index),
+    b.setAttribute('aria-pressed', !footwear && mode !== 'loom' && i === index),
   )
   $$('.people button').forEach((b) =>
     b.setAttribute('aria-pressed', person === b.dataset.person),
   )
-  view?.dress(
-    footwear
-      ? { court: [(person === 'Yun' ? 'Yun' : 'Jun') + '-court'] }
-      : files(),
-  )
+  if (location.protocol === 'http:' || location.protocol === 'https:') {
+    const url = new URL(location.href)
+    url.searchParams.set('view', mode)
+    url.searchParams.set('outfit', closet[index][0])
+    url.searchParams.set('year', year)
+    history.replaceState(null, '', url)
+  }
+  const id = person === 'Jun' ? 'Jun' : 'Yun'
+  const set =
+    mode === 'wear'
+      ? files()
+      : mode === 'loom'
+        ? { loom: ['loom'] }
+        : footwear
+          ? { court: [(person === 'Yun' ? 'Yun' : 'Jun') + '-court'] }
+          : { garment: [id + '-' + closet[index][0]] }
+  view?.dress(set, mode, year)
 }
 function toggle(id, value) {
   state[id] = value
@@ -219,7 +319,7 @@ $('#focus').onclick = () => focus(!document.body.classList.contains('focused'))
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && !$('dialog').open) {
     focus(false)
-    if (footwear) {
+    if (mode !== 'wear') {
       selectMode(false)
       update()
     }
@@ -259,6 +359,12 @@ $('#download').onclick = () => {
     $('#content').append(a)
   }
   link(blend, 'Hanbom.blend', '전체 Blender 프로젝트', 'BLEND')
+  link(loomBlend, 'Loom.blend', '능직 조직 시뮬레이션', 'BLEND')
+  if (mode === 'loom') {
+    link(asset('/models/loom.glb'), 'loom.glb', '실 36가닥의 움직임', 'GLB')
+    icons()
+    return
+  }
   if (footwear) {
     const model = person === 'Yun' ? 'Yun' : 'Jun'
     link(
@@ -279,7 +385,7 @@ $('#download').onclick = () => {
       link(
         asset('/models/' + file + '.glb'),
         file + '.glb',
-        ['머리와 얼굴', '몸', '상의', '하의', '스니커즈'][i],
+        ['머리와 얼굴', '몸', '상의', '하의', '스니커즈', '양말'][i],
         'GLB',
       ),
     )
@@ -302,7 +408,7 @@ try {
   $('#minus').onclick = () => view.zoom(1 / 1.2)
   $('#plus').onclick = () => view.zoom(1.2)
   $('#home').onclick = () => {
-    if (footwear) {
+    if (mode !== 'wear') {
       selectMode(false)
       update()
     } else view.reset()
