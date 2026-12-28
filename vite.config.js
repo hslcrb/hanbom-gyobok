@@ -4,6 +4,8 @@ import { defineConfig } from 'vite'
 // Workers Static Assets has a 25 MiB per-file limit. Leave the full scene in
 // dist for local use and Pages. Only Wrangler omits it and follows _redirects.
 export default defineConfig({
+  // Skip the self-contained offline viewer when Vite discovers dependencies.
+  optimizeDeps: { entries: ['index.html'] },
   plugins: [
     {
       name: 'blender-download',

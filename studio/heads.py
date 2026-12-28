@@ -301,6 +301,14 @@ class Portrait:
                 y = self.y(x, z)
             else:
                 y = (f+b)*.5 - (b-f)*.5*d
+            # Leave 2.3 mm beneath the triangular approximation of the
+            # hair cap. The broad upper temple can otherwise break through.
+            if z>44:
+                a=88 if self.girl else 88.6
+                rho=sqrt((x/a)**2+((y-6)/102.)**2)
+                limit=sqrt(1.-((z-18)/111.)**2)-.026
+                scale=min(1.,limit/max(rho,1.e-9))
+                x,y=x*scale,6+(y-6)*scale
             color = self.skin
             z += (7.7 if self.girl else 2.75)*max(0,(-z-70)/33)**1.42
             return (x,y,z), color
