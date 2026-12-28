@@ -2,7 +2,7 @@
 Requires Inkscape, numpy, scipy, Pillow and fonttools[woff]. Artwork stays
 vector until the last step. No typefaces need to load in the browser.
 """
-from math import cos,sin,radians
+from math import atan2,cos,sin,radians,degrees
 from pathlib import Path
 from subprocess import run
 from xml.etree import ElementTree
@@ -38,22 +38,29 @@ def label(text,font,x,y,w,h,angle=0):
     return (f'<path transform="translate({x:g},{y:g}) rotate({angle:g}) '
             f'scale({w/width:.8f},{-h/height:.8f}) translate({-x0:g},{-y0:g})" d="{shape}"/>')
 
-def arc(text,upper):
-    # Place the optical centre of each letter along the same baseline circle.
-    widths=[4.4 if c==' ' else outlines(c,roman)[3]*(.0087 if upper==1 else .00765) for c in text]
-    sweep=164 if upper else 110
-    factor=sweep/sum(w+1.06 for w in widths)
-    start=-sweep*.5
+def arc(text,side):
+    """Fit upright letters to the annulus without letting adjacent serifs touch."""
+    sweep,height,scale = {1:(180,12.9,.00845), -1:(120,10.7,.00745)}[side]
     radius=69.8
-    out=''
-    for c,w in zip(text,widths):
-        delta=factor*(w+1.06)
-        angle=start+delta*.5
-        start+=delta
+    widths=[4.4 if c==' ' else outlines(c,roman)[3]*scale for c in text]
+    # Bound each glyph by its two *inner* corners. Equal angular tracking
+    # between the bounding wedges also clears the corners at the outer rim.
+    spans=[2*degrees(atan2(w/2,radius-height/2)) for w in widths]
+    tracking=(sweep-sum(spans))/(len(text)-1)
+    assert tracking>.25, (text,tracking)
+    # Dots are centred at (+/-66,20). Keep a clear sector on both sides.
+    dot_angle=degrees(atan2(66,-side*20))
+    assert dot_angle-sweep/2>5
+    start=-sweep*.5
+    out=[]
+    for c,w,span in zip(text,widths,spans):
+        angle=start+span*.5
+        start+=span+tracking
         if c!=' ':
             a=radians(angle)
-            out+=label(c,roman,520+radius*sin(a),1126-upper*radius*cos(a),w,12.9 if upper==1 else 10.7,angle*upper)
-    return out
+            out.append(label(c,roman,520+radius*sin(a),1126-side*radius*cos(a),w,height,angle*side))
+    assert abs(start-tracking-sweep/2)<1e-6
+    return ''.join(out)
 
 # Reference detail H, x=107..235 y=1027..1175. Internal notches differ in depth.
 H='M0 0H61V36H52V51H76V36H67V0H128V36H120V111H128V148H67V111H76V91H52V111H61V148H0V111H9V36H0Z'
@@ -70,7 +77,7 @@ centres=[(396,1030,-46,45),(443,996,-28,44),(493,977,-10,42),
 def crest(council):
     img=['<svg xmlns="http://www.w3.org/2000/svg" viewBox="360 940 320 329" fill="white">',
          '<defs><g id="shield">'+paths+'</g>',
-         '<clipPath id="flower"><rect x="65" y="61" width="314" height="315"/></clipPath></defs>',
+         '<clipPath id="flower"><circle cx="221.5" cy="218" r="154"/></clipPath></defs>',
          '<g id="applique" fill-rule="evenodd" stroke="#d4d3d4" stroke-width="5" stroke-linejoin="round">']
     for char,d,(x,y,a,w) in zip('HANBOM',glyphs,centres):
         img.append(f'<path id="{char}" transform="translate({x},{y+(0 if council else 7)}) rotate({a}) scale({w/128},.335) translate(-64,-74)" d="{d}"/>')
@@ -85,9 +92,9 @@ def crest(council):
             img.append('<path d="M-8 52Q50 46 52 -9Q48 47 -8 54Z"/>')
             # A tapered rachis and two ranks of curved lanceolate leaves.
             for i in range(10):
-                a=5.4+i*9.1
+                a=4.6+i*9.45
                 img.append(f'<g transform="rotate({-a}) translate(0 49) scale({1-i*.023})">'
-                           '<path d="M0 0 Q1 -7 12 -10 Q12 -3 0 0Z M0 0 Q5 7 15 4 Q10 -2 0 0Z"/></g>')
+                           '<path d="M0 -.4 Q1 -7 10.8 -10 Q10 -4 0 -.4Z M0 .4 Q5 7 12 4 Q9 -.5 0 .4Z"/></g>')
             img.append('</g>')
         img.append('<g clip-path="url(#flower)" transform="translate(468 1063) scale(.235)"><use href="#shield"/></g>')
         img.append(label('1980',roman,520,1158,12,5))
