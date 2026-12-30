@@ -169,3 +169,7 @@ Google 인증은 아듀 2026의 기존 클라이언트에서 처리한다. 세�
 Cloudflare Workers Builds의 GitHub 연결을 hslcrb/hanbom-gyobok 저장소 루트와 main 브랜치에 설정했다. 빌드는 npm run build, 배포는 npx wrangler deploy다. 미리보기 브랜치 자동 배포는 껐다. GitHub Actions 워크플로는 만들지 않았다. Wrangler가 dist와 worker/index.js를 올리고, 25 MiB를 넘는 Blender 통합 장면 링크는 해당 Git 커밋의 원본을 가리킨다.
 
 Blender 4.3.2로 npm test를 실행해 GLB 33개와 장면 객체 290개를 검사했다. npm run test:mesh는 출처 제한, 다른 서비스의 응답 중단, 의도한 대상에만 연결되는지 확인한다. 배포 전 npm run build와 npx wrangler deploy --dry-run을 실행한다. 5개 저장소를 나란히 두고 아듀의 node scripts/mesh-integration.mjs를 실행하면 실제 Worker 런타임에서 사설 API와 시험용 로그인 흐름을 확인할 수 있다.
+
+## 26 · 남색 생활복 링크 복원
+
+운영 연결을 확인하던 날의 착장은 남색 생활복이었다. 네 공간의 안내에 옷 이름이 맞게 나타나도 실제 주소에는 착장 코드가 빠졌다. `poloNavy`와 `poloWhite`의 대문자가 공통 주소 검사에서 제외됐다. GLB와 미리보기의 실제 파일명은 그대로 두고 링크에만 `polonavy`와 `polowhite`를 사용했다. 예전에 보낸 대소문자가 섞인 링크도 읽는다. 열 벌이 한 바퀴 도는 동안 서울 자정과 다음 날 자정 직전의 이름, 다른 공간에서 받은 주소, 복귀 때 저장할 코드와 기존 파일명이 일치하는지 시험에 추가했다.

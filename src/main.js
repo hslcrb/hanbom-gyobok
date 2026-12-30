@@ -1,5 +1,5 @@
 import { mountPanel } from '../mesh/panel.js'
-import { closet } from './closet.js'
+import { closet, findOutfit, outfitSlug } from './closet.js'
 import { inspect } from './fabric.js'
 import { asset } from './files.js'
 import '@fontsource-variable/noto-sans-kr'
@@ -59,7 +59,7 @@ let footwear = false,
   person = 'both',
   view
 const query = new URLSearchParams(location.search)
-const outfit = closet.findIndex(([code]) => code === query.get('outfit'))
+const outfit = findOutfit(query.get('outfit'))
 if (outfit !== -1) index = outfit
 if (
   [
@@ -245,7 +245,7 @@ function update() {
   if (location.protocol === 'http:' || location.protocol === 'https:') {
     const url = new URL(location.href)
     url.searchParams.set('view', mode)
-    url.searchParams.set('outfit', closet[index][0])
+    url.searchParams.set('outfit', outfitSlug(closet[index][0]))
     url.searchParams.set('year', year)
     url.searchParams.set('person', person)
     history.replaceState(null, '', url)

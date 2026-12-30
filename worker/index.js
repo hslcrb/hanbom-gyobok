@@ -1,12 +1,10 @@
 import { WorkerEntrypoint } from 'cloudflare:workers'
 import { meshApi, fail } from '../mesh/edge.js'
-import { closet } from '../src/closet.js'
+import { dailyOutfit } from '../src/closet.js'
 
 export class MeshDirectory extends WorkerEntrypoint {
   highlight() {
-    const today = Math.floor((Date.now() + 9 * 3600000) / 86400000)
-    const [outfit, title] = closet[today % closet.length]
-    return {id:'closet', outfit, detail:'오늘의 착장 · ' + title}
+    return dailyOutfit()
   }
 }
 

@@ -70,3 +70,15 @@ export const closet = [
     '1c1e2d f4f4f6',
   ],
 ]
+
+// Public URLs and the SSO return path use lowercase slugs. GLB/preview
+// filenames are case-sensitive, and older shared URLs used those names.
+export const outfitSlug = (code) => code.toLowerCase()
+export function findOutfit(value) {
+  return closet.findIndex(([code]) => value === code || value === outfitSlug(code))
+}
+export function dailyOutfit(now = Date.now()) {
+  const day = Math.floor((now + 9 * 3600000) / 86400000)
+  const [code, title] = closet[day % closet.length]
+  return { id: 'closet', outfit: outfitSlug(code), detail: '오늘의 착장 · ' + title }
+}

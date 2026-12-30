@@ -2,10 +2,35 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { meshApi, sites } from '../mesh/edge.js'
-import { closet } from '../src/closet.js'
+import { closet, dailyOutfit, findOutfit, outfitSlug } from '../src/closet.js'
 
 const origin = sites.closet[1]
 const api = (path,env,init) => meshApi(new Request(origin+'/api/mesh/'+path,init), env,'closet')
+
+test('every outfit survives the directory, old links and the login return path', async () => {
+  const start = Date.parse('2026-12-30T00:00:00+09:00')
+  const seen = new Set()
+  const req = new Request(sites.school[1] + '/api/mesh/services')
+  for (let i = 0; i < closet.length; i++) {
+    const now = start + i * 86400000
+    const item = dailyOutfit(now)
+    assert.deepEqual(item, dailyOutfit(now + 86399999))
+    const env = {PEER_CLOSET: {highlight: () => item}}
+    const {entries} = await (await meshApi(req, env, 'school')).json()
+    const href = new URL(entries.find(x => x.id === 'closet').href)
+    const slug = href.searchParams.get('outfit')
+    assert.match(slug, /^[a-z]{1,24}$/)
+    const index = findOutfit(slug)
+    const [code, title] = closet[index]
+    assert.equal(findOutfit(code), index)
+    assert.equal(outfitSlug(code), slug)
+    assert.equal(item.detail, '오늘의 착장 · ' + title)
+    seen.add(index)
+  }
+  assert.equal(seen.size, closet.length)
+  assert.equal(findOutfit(null), -1)
+  assert.equal(findOutfit('poloNavy/'), -1)
+})
 
 test('only the configured Cloudflare custom domain is an SSO client',async()=>{
   const config = JSON.parse(readFileSync(new URL('../wrangler.jsonc',import.meta.url)))
