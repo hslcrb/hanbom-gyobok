@@ -984,3 +984,9 @@ body.focused #views {
     width: 32px;
   }
 }
+@media (max-width: 940px) {
+  nav [data-mesh-open] span {display:none}
+}
+@media (max-width: 399px) {
+  header nav {gap:12px}
+}

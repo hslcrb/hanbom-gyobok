@@ -288,7 +288,7 @@ export async function studio(el, state, notice, stop) {
     if (!w || !h || document.hidden || now - last < 1000 / 48) return
     const dt = Math.min(0.1, (now - last) / 1000)
     last = now
-    if (document.querySelector('dialog[open]')) return
+    if (document.querySelector('dialog[open], mesh-inbox[open]')) return
     if (state.spin) yaw += dt * 0.48
     if (state.wind) mixer?.update(dt)
     if (state.wind || (!field.value && force > 0.001)) time += dt

@@ -4,7 +4,9 @@ Blender 4.3.2와 Three.js로 만든 비공식 교복 연구 모델. [개발기](
 
 ![교복실 전신 렌더](public/previews/pair.webp)
 
-## [GitHub Pages에서 열기](https://hslcrb.github.io/hanbom-gyobok/)
+## [3D 교복실 열기](https://threeds.hanbomgyobok.rhee.life/)
+
+상단 봉투에서 내 통합 편지함과 다른 네 공간을 연다. 로그인 연동은 전용 도메인의 Worker에서 지원한다. [기존 GitHub Pages](https://hslcrb.github.io/hanbom-gyobok/)와 오프라인 파일은 모델 탐색용이다. [서버 연결과 자동 배포 개발기](DEVLOG.md#24--교복실에-내-편지함을-연결하다)
 
 [착장 변위](https://hslcrb.github.io/hanbom-gyobok/?outfit=council&view=field) · [얼굴 확대](https://hslcrb.github.io/hanbom-gyobok/?outfit=blazer&view=portrait) · [자수 작도 PDF](public/artwork/Hanbom.pdf) · [학잠 등판](https://hslcrb.github.io/hanbom-gyobok/?outfit=school&view=back) · [학생자치회 등판](https://hslcrb.github.io/hanbom-gyobok/?outfit=council&view=back) · [실 구조](https://hslcrb.github.io/hanbom-gyobok/?view=loom)
 
@@ -46,7 +48,7 @@ Blender에 이미 설정한 착장 형태를 기준으로 약한 바람에 대�
 
 main에 원본을 커밋하고 푸시한 뒤 `npm run pages`를 실행한다. 빌드된 파일만 gh-pages 브랜치 루트에 게시한다. 별도 Actions 워크플로가 없다.
 
-## Cloudflare Workers Builds (기존 설정)
+## Cloudflare Workers Builds
 
 Cloudflare에서 rhee.life 존을 관리하는 계정으로 [Workers & Pages](https://dash.cloudflare.com/?to=/:account/workers-and-pages)를 연다. [Workers Builds의 Git 연결 절차](https://developers.cloudflare.com/workers/ci-cd/builds/git-integration/)에 따라 기존 GitHub 저장소 `hslcrb/hanbom-gyobok`의 `main` 브랜치를 연결한다. GitHub Actions 워크플로는 사용하지 않는다.
 
@@ -59,7 +61,7 @@ Cloudflare에서 rhee.life 존을 관리하는 계정으로 [Workers & Pages](ht
 | 프로덕션 자동 빌드 | main 푸시 시 활성화 |
 | 커스텀 도메인 | threeds.hanbomgyobok.rhee.life |
 
-빌드 단계는 Vite가 생성한 dist만 게시한다. `wrangler.jsonc`에 호스트와 정적 파일 경로를 지정했다. Git 연결과 자동 빌드 트리거는 Cloudflare 계정에서 별도로 활성화해야 한다. 계정 인증을 마친 CLI에서는 `npm run deploy`로 한 번 배포할 수 있다.
+Cloudflare 계정에 GitHub main 자동 빌드를 연결했다. `wrangler.jsonc`에 정적 파일, API Worker와 서비스 바인딩을 지정했다. 계정 인증을 마친 CLI에서는 `npm run deploy`로 한 번 배포할 수 있다.
 
 ### 대용량 파일과 얼굴 재질
 
