@@ -1,0 +1,45 @@
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "hanbom-gyobok-directory",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-12-30",
+  "workers_dev": false,
+  "preview_urls": false,
+  "vars": {
+    "SITE": "closet"
+  },
+  "services": [
+    {
+      "binding": "PEER_ADIEU",
+      "service": "adieu2026",
+      "entrypoint": "MeshDirectory"
+    },
+    {
+      "binding": "PEER_SCHOOL",
+      "service": "thehanbom-suwon",
+      "entrypoint": "MeshDirectory"
+    },
+    {
+      "binding": "PEER_COUNTDOWN",
+      "service": "years-counting",
+      "entrypoint": "MeshDirectory"
+    },
+    {
+      "binding": "PEER_SHORE",
+      "service": "memorial-1229",
+      "entrypoint": "MeshDirectory"
+    }
+  ],
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 0.02,
+    "logs": {
+      "enabled": true,
+      "invocation_logs": false
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 0.02
+    }
+  }
+}

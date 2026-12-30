@@ -68,3 +68,7 @@ Cloudflare 계정에 GitHub main 자동 빌드를 연결했다. `wrangler.jsonc`
 Workers 배포에서는 25 MiB를 넘는 통합 장면을 제외하고, 다운로드 링크는 같은 커밋의 공개 GitHub 원본으로 연결한다. GitHub Pages와 오프라인 파일에서는 원본이 포함된다. Git 작업 디렉터리에서 빌드 후 `npx wrangler deploy --dry-run`으로 업로드 대상을 검사할 수 있다.
 
 두 인물은 가상 캐릭터다. `studio/complexion.png`는 이 프로젝트를 위해 이미지 생성 도구로 제작한 피부 자료다. `studio/complexion.py`에서 각 인물의 눈꺼풀과 입술 등 45개 지점에 맞춰 3D 표면의 색 좌표를 구한다. 머리카락과 몸은 각각 독립된 메시로 편집할 수 있다. [개발기](DEVLOG.md) 21절에서 제작 순서와 한계를 확인할 수 있다.
+
+### 공개 안내 Worker의 별도 배포
+
+`hanbom-gyobok-directory`는 같은 저장소의 main 브랜치에서 `directory/*`가 바뀌었을 때만 별도 Workers Builds 작업으로 갱신한다. 루트에서 `node --check directory/worker.mjs && npm run test:mesh`를 통과한 뒤 `npx wrangler deploy --config directory/wrangler.jsonc`로 배포한다. 전용 도메인은 본체가 맡는다. 안내 서비스의 공개 URL과 미리보기는 꺼 둔다. [서비스별 개발 기록](docs/service-boundaries.md)에서 배포 후 `directory.live`를 확인하는 방법을 설명한다.
