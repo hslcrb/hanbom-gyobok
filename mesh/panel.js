@@ -75,7 +75,12 @@ export function mountPanel(app, onLogout) {
   dialog.append(header,main,error,links)
   shadow.append(el('style',ui),dialog)
   document.body.append(host)
-  let epoch = 0
+  let epoch = 0, lockTimer
+  function lockSoon() {
+    clearTimeout(lockTimer)
+    lockTimer = setTimeout(()=>dialog.close(), 15 * 60 * 1000)
+  }
+  for (const name of ['keydown','input','pointerdown','scroll']) dialog.addEventListener(name, lockSoon)
   function notice(err) {
     error.textContent = ({
       401:'로그인 시간이 지났어요. 다시 로그인해 주세요.',
@@ -92,7 +97,17 @@ export function mountPanel(app, onLogout) {
       if (app !== 'adieu') {
         // Store only public view selectors. Do not persist room invitation keys.
         const safe = new URL('/',origin)
-        if (app === 'school' && /^#[a-z0-9-]{1,48}$/.test(url.hash)) safe.hash = url.hash
+        if (app === 'school') {
+          if (/^#[a-z0-9-]{1,48}$/.test(url.hash)) safe.hash = url.hash
+          const time = url.searchParams.get('time'), date = url.searchParams.get('date')
+          if (/^\d{2}:\d{2}$/.test(time)) safe.searchParams.set('time',time)
+          if (date === '2023-02-05' || date === '2026-05-31') safe.searchParams.set('date',date)
+        }
+        if (app === 'closet') {
+          const year = url.searchParams.get('year'), person = url.searchParams.get('person')
+          if (['24','25'].includes(year)) safe.searchParams.set('year',year)
+          if (['Jun','Yun','both'].includes(person)) safe.searchParams.set('person',person)
+        }
         if (app === 'closet') for (const name of ['outfit','view']) {
           const val = url.searchParams.get(name)
           if (val && /^[a-z]{1,24}$/.test(val)) safe.searchParams.set(name,val)
@@ -161,7 +176,7 @@ export function mountPanel(app, onLogout) {
       })
       save.disabled = true
       text.oninput = ()=>{ save.disabled = !text.value.trim() }
-      controls.append(el('small','다섯 앱에서 나만 읽는 글 · 서버 암호화'),save)
+      controls.append(el('small','서버에 암호화해 보관 · 탭을 벗어나면 작성 중인 글이 사라져요'),save)
       main.replaceChildren(bar,text,controls,el('p','아듀에서 받은 편지는 원본을 열고 사본 저장을 선택하세요.'))
       for (const item of letters) {
         const entry = el('details'), summary = el('summary',item.from || '보낸 이 없음')
@@ -184,11 +199,12 @@ export function mountPanel(app, onLogout) {
   function show() {
     if (!dialog.open) dialog.showModal()
     host.setAttribute('open','')
+    lockSoon()
     void refresh()
     void directory()
   }
   const clear = ()=>{ epoch++; main.replaceChildren(); error.textContent = '' }
-  dialog.addEventListener('close',()=>{ host.removeAttribute('open'); clear() })
+  dialog.addEventListener('close',()=>{ clearTimeout(lockTimer); host.removeAttribute('open'); clear() })
   window.addEventListener('pagehide',()=>dialog.close())
   window.addEventListener('adieu:session-ended',()=>dialog.close())
   document.addEventListener('visibilitychange',()=>{
