@@ -990,3 +990,27 @@ body.focused #views {
 @media (max-width: 399px) {
   header nav {gap:12px}
 }
+
+/* Reuse the thin ink border and the school uniform's burgundy accent. */
+header [data-mesh-account] {
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid #cfcfd5;
+  border-radius: 11px;
+  gap: 8px;
+  color: #282531;
+  background: #fff;
+  white-space: nowrap;
+}
+header [data-mesh-account]:hover { background: #fbf2f6; border-color: #ae6285 }
+header [data-mesh-account][data-signed-in] { border-color: var(--wine); color: var(--wine) }
+header [data-mesh-account] svg { width: 18px; height: 18px; stroke: none }
+@media (max-width: 850px), (max-height: 520px) {
+  header [data-mesh-account] { width: 36px; min-height: 36px; padding: 0 }
+}
+@media (max-width: 380px) {
+  header { padding-inline: 12px }
+  header .brand { font-size: 14px; gap: 6px; white-space: nowrap }
+  header .brand img { width: 81px }
+  header nav { gap: 9px }
+}

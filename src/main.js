@@ -365,9 +365,9 @@ $('#download').onclick = () => {
 $('dialog').onclick = (e) => {
   if (e.target === $('dialog')) $('dialog').close()
 }
+mountPanel('closet')
 update()
 icons()
-mountPanel('closet')
 function notice(message = '') {
   $('#notice').textContent = message
 }
